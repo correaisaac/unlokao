@@ -155,3 +155,8 @@ export const keyService = {
     return { action, key: { ...updated } };
   },
 };
+
+/** Códigos das chaves que a pessoa retirou e ainda não devolveu. Usado pelo placeholder de usuários. */
+export function findOpenKeyCodes(registration: string): string[] {
+  return keys.filter((k) => k.status === 'in_use' && k.currentHolder?.registration === registration).map((k) => k.code);
+}

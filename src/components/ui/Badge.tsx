@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { KeyStatus } from '../../types/key';
+import { USER_TYPE_LABEL, type UserType } from '../../types/user';
 
-type Tone = 'neutral' | 'primary' | 'warning' | 'success' | 'danger';
+type Tone = 'neutral' | 'primary' | 'violet' | 'warning' | 'success' | 'danger';
 
 interface BadgeProps {
   tone?: Tone;
@@ -35,4 +36,14 @@ export function StatusBadge({ status }: { status: KeyStatus }) {
 
 export function BlockBadge({ block }: { block: string }) {
   return <Badge>Bloco {block}</Badge>;
+}
+
+const USER_TYPE_TONE: Record<UserType, Tone> = {
+  student: 'primary',
+  professor: 'violet',
+  staff: 'neutral',
+};
+
+export function UserTypeBadge({ type }: { type: UserType }) {
+  return <Badge tone={USER_TYPE_TONE[type]}>{USER_TYPE_LABEL[type]}</Badge>;
 }

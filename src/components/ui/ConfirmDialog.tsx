@@ -4,8 +4,11 @@ import Button from './Button';
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
+  /** Desabilita a confirmação (ex: quando a ação foi bloqueada por uma regra de negócio). */
+  confirmDisabled?: boolean;
   loadingLabel: string;
   loading?: boolean;
   /** Mensagem de falha exibida dentro do diálogo. */
@@ -20,6 +23,8 @@ export default function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Cancelar',
+  confirmDisabled = false,
   loadingLabel,
   loading = false,
   error,
@@ -50,7 +55,7 @@ export default function ConfirmDialog({
     >
       <div className="dialog__box">
         <h2 id="dialog-title">{title}</h2>
-        <p>{description}</p>
+        <div className="dialog__text">{description}</div>
         {error && (
           <div className="alert alert--error" role="alert">
             <div>{error}</div>
@@ -58,9 +63,15 @@ export default function ConfirmDialog({
         )}
         <div className="dialog__actions">
           <Button variant="secondary" onClick={onCancel} disabled={loading} autoFocus>
-            Cancelar
+            {cancelLabel}
           </Button>
-          <Button variant="destructive" onClick={onConfirm} loading={loading} loadingLabel={loadingLabel}>
+          <Button
+            variant="destructive"
+            onClick={onConfirm}
+            loading={loading}
+            loadingLabel={loadingLabel}
+            disabled={confirmDisabled}
+          >
             {confirmLabel}
           </Button>
         </div>

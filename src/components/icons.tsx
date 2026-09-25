@@ -217,3 +217,10 @@ export const SearchXIcon = (p: IconProps) => (
     <path d="m21 21-4.3-4.3M9 9l4 4M13 9l-4 4" />
   </Icon>
 );
+
+export const PencilIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </Icon>
+);

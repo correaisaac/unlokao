@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useState, type ChangeEvent } from 'react';
 import { AlertIcon, KeyIcon, PlusIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
 import { BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
@@ -8,14 +7,16 @@ import { SelectField, TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import Pagination from '../../components/ui/Pagination';
 import { BLOCKS, INSTITUTES } from '../../constants/locations';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
+import { useFlashNotice } from '../../hooks/useFlashNotice';
 import { useKeyList } from '../../hooks/useKeys';
 import type { KeyListFilters, KeyStatus } from '../../types/key';
 import KeyRowMenu from './KeyRowMenu';
 import '../../components/layout/AppShell.css';
+import '../../components/ui/DataTable.css';
 import './KeysListPage.css';
 
 const PAGE_SIZE = 8;
-const SEARCH_DELAY_MS = 300;
 
 const EMPTY_FILTERS: KeyListFilters = {
   search: '',
@@ -56,40 +57,17 @@ function TableSkeleton() {
 
 export default function KeysListPage() {
   const [filters, setFilters] = useState<KeyListFilters>(EMPTY_FILTERS);
-  const [searchInput, setSearchInput] = useState('');
-  const searchTimer = useRef<number | undefined>(undefined);
+  const search = useDebouncedSearch((value) => setFilters((f) => ({ ...f, search: value, page: 1 })));
   const { data, error, loading, reload } = useKeyList(filters);
-
-  // Aviso vindo de outra tela (ex: chave excluída). Lê uma vez e limpa o estado da navegação.
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [notice] = useState<string | null>(
-    (location.state as { notice?: string } | null)?.notice ?? null,
-  );
-  useEffect(() => {
-    if (location.state) navigate('.', { replace: true, state: null });
-  }, [location.state, navigate]);
-
-  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
+  const [notice] = useFlashNotice();
 
   const hasActiveFilters = !!(filters.search || filters.institute || filters.block || filters.status);
-
-  const handleSearch = (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setSearchInput(value);
-    window.clearTimeout(searchTimer.current);
-    searchTimer.current = window.setTimeout(
-      () => setFilters((f) => ({ ...f, search: value, page: 1 })),
-      SEARCH_DELAY_MS,
-    );
-  };
 
   const handleFilter = (name: 'institute' | 'block' | 'status') => (e: ChangeEvent<HTMLSelectElement>) =>
     setFilters((f) => ({ ...f, [name]: e.target.value as KeyStatus | string, page: 1 }));
 
   const clearFilters = () => {
-    window.clearTimeout(searchTimer.current);
-    setSearchInput('');
+    search.reset();
     setFilters(EMPTY_FILTERS);
   };
 
@@ -148,8 +126,8 @@ export default function KeysListPage() {
               type="search"
               icon={<SearchIcon width={18} height={18} />}
               placeholder="Buscar por sala, número..."
-              value={searchInput}
-              onChange={handleSearch}
+              value={search.value}
+              onChange={search.onChange}
             />
           </div>
           <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
@@ -202,7 +180,7 @@ export default function KeysListPage() {
 
         {showTable && (
           <div className="table-scroll">
-            <table className="keys-table">
+            <table className="data-table">
               <caption className="sr-only">Chaves cadastradas</caption>
               <thead>
                 <tr>

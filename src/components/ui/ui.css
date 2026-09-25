@@ -412,7 +412,7 @@ summary:focus-visible {
   font-size: 1.125rem;
 }
 
-.dialog p {
+.dialog__text {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.9375rem;
@@ -575,4 +575,13 @@ summary:focus-visible {
   .skeleton {
     animation: none;
   }
+}
+
+.badge--violet {
+  background: #f1edfd;
+  color: #5b3fb0;
+}
+
+.dialog__text p {
+  margin: 0;
 }

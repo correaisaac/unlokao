@@ -14,6 +14,7 @@ import type { KeyFormValues, KeyRecord } from '../../types/key';
 import KeyQrPanel from './KeyQrPanel';
 import { EMPTY_KEY_FORM, toFormValues, validateKeyForm, type KeyFormErrors } from './keyFormValidation';
 import '../../components/layout/AppShell.css';
+import '../../components/ui/FormPage.css';
 import './KeyDetailsPage.css';
 
 const INSTITUTE_OPTIONS = INSTITUTES.map((name) => ({ value: name, label: name }));

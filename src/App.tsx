@@ -3,6 +3,8 @@ import AppShell from './components/layout/AppShell';
 import ComingSoonPage from './pages/ComingSoonPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
+import UserFormPage from './pages/users/UserFormPage';
+import UsersListPage from './pages/users/UsersListPage';
 import KeyDetailsPage from './pages/keys/KeyDetailsPage';
 import KeyRegistrationPage from './pages/keys/KeyRegistrationPage';
 import KeysListPage from './pages/keys/KeysListPage';
@@ -19,7 +21,9 @@ export default function App() {
         <Route path="/chaves/novo" element={<KeyDetailsPage />} />
         <Route path="/chaves/:id" element={<KeyDetailsPage />} />
         <Route path="/emprestimos" element={<ComingSoonPage title="Empréstimos Ativos" />} />
-        <Route path="/usuarios" element={<ComingSoonPage title="Usuários" />} />
+        <Route path="/usuarios" element={<UsersListPage />} />
+        <Route path="/usuarios/novo" element={<UserFormPage />} />
+        <Route path="/usuarios/:id" element={<UserFormPage />} />
         <Route path="/configuracoes" element={<ComingSoonPage title="Configurações" />} />
       </Route>
 

@@ -1,0 +1,213 @@
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { AlertIcon, IdCardIcon, PhoneIcon, RefreshIcon, UserIcon } from '../../components/icons';
+import Breadcrumb from '../../components/ui/Breadcrumb';
+import Button, { ButtonLink } from '../../components/ui/Button';
+import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
+import { SelectField, TextField } from '../../components/ui/Fields';
+import { useUser } from '../../hooks/useUsers';
+import { UserServiceError, userService } from '../../services/userService';
+import { USER_TYPE_LABEL, type UserFormValues, type UserRecord, type UserType } from '../../types/user';
+import {
+  EMPTY_USER_FORM,
+  formatPhone,
+  toUserFormValues,
+  validateUserForm,
+  type UserFormErrors,
+} from './userFormValidation';
+import '../../components/layout/AppShell.css';
+import '../../components/ui/FormPage.css';
+import './UserFormPage.css';
+
+const TYPE_OPTIONS = (Object.keys(USER_TYPE_LABEL) as UserType[]).map((type) => ({
+  value: type,
+  label: USER_TYPE_LABEL[type],
+}));
+
+const focusFirstInvalid = () =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+
+/** Formulário único para cadastrar e editar. `user` é `null` no modo de criação. */
+function UserForm({ user }: { user: UserRecord | null }) {
+  const navigate = useNavigate();
+  const isNew = user === null;
+  const [values, setValues] = useState<UserFormValues>(user ? toUserFormValues(user) : EMPTY_USER_FORM);
+  const [errors, setErrors] = useState<UserFormErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setValues((prev) => ({ ...prev, [name]: name === 'phone' ? formatPhone(value) : value }));
+    setSaveError(null);
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fieldErrors = validateUserForm(values);
+    setErrors(fieldErrors);
+    setSaveError(null);
+    if (Object.keys(fieldErrors).length > 0) {
+      focusFirstInvalid();
+      return;
+    }
+
+    const payload: UserFormValues = {
+      ...values,
+      name: values.name.trim(),
+      registration: values.registration.trim(),
+      phone: values.phone.trim(),
+    };
+    setSaving(true);
+    try {
+      const saved = user ? await userService.updateUser(user.id, payload) : await userService.createUser(payload);
+      navigate('/usuarios', {
+        state: { notice: `Cadastro de ${saved.name} ${isNew ? 'criado' : 'atualizado'}.` },
+      });
+    } catch (error) {
+      if (error instanceof UserServiceError && error.code === 'DUPLICATE_REGISTRATION') {
+        setErrors({
+          registration: `Já existe um usuário com a matrícula ${payload.registration}. Confira o número ou edite o cadastro existente.`,
+        });
+        focusFirstInvalid();
+      } else {
+        setSaveError('Não foi possível salvar o usuário. O que você digitou continua na tela — tente de novo.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="page">
+      <Breadcrumb
+        items={[
+          { label: 'Gerenciamento de Usuários', to: '/usuarios' },
+          { label: isNew ? 'Novo Usuário' : `Editar ${user.name}` },
+        ]}
+      />
+      <h1 className="page__title details__title">{isNew ? 'Novo Usuário' : 'Editar Usuário'}</h1>
+
+      {saveError && (
+        <div className="details__notice">
+          <Alert tone="error">{saveError}</Alert>
+        </div>
+      )}
+
+      <form className="user-form" onSubmit={handleSubmit} noValidate>
+        <section className="panel">
+          <h2>Dados do Usuário</h2>
+          <div className="form-grid">
+            <div className="form-grid__full">
+              <TextField
+                label="Nome completo"
+                name="name"
+                icon={<UserIcon width={18} height={18} />}
+                autoComplete="off"
+                placeholder="Nome de quem retira e devolve chaves"
+                value={values.name}
+                onChange={handleChange}
+                error={errors.name}
+                required
+              />
+            </div>
+            <SelectField
+              label="Tipo"
+              name="type"
+              options={TYPE_OPTIONS}
+              value={values.type}
+              onChange={handleChange}
+            />
+            <TextField
+              label="Matrícula / Código"
+              name="registration"
+              icon={<IdCardIcon width={18} height={18} />}
+              autoComplete="off"
+              placeholder="Matrícula do aluno ou código do servidor"
+              value={values.registration}
+              onChange={handleChange}
+              error={errors.registration}
+              required
+            />
+            <div className="form-grid__full">
+              <TextField
+                label="Celular / Contato"
+                name="phone"
+                type="tel"
+                icon={<PhoneIcon width={18} height={18} />}
+                autoComplete="off"
+                placeholder="(00) 00000-0000"
+                value={values.phone}
+                onChange={handleChange}
+                error={errors.phone}
+                optionalHint
+              />
+            </div>
+          </div>
+        </section>
+
+        <div className="details__actions details__actions--end">
+          <div className="details__actions-main">
+            <Button variant="secondary" onClick={() => navigate('/usuarios')} disabled={saving}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={saving} loadingLabel="Salvando...">
+              {isNew ? 'Cadastrar Usuário' : 'Salvar Alterações'}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function UserFormPage() {
+  const { id } = useParams();
+  const { data: user, error, loading, reload } = useUser(id);
+
+  if (id && loading) {
+    return (
+      <div className="page" aria-busy="true">
+        <p className="sr-only" role="status">
+          Carregando dados do usuário…
+        </p>
+        <Skeleton width={260} height={16} />
+        <div className="details__skeleton-gap" />
+        <Skeleton width={320} height={30} />
+        <div className="details__skeleton-gap" />
+        <div className="user-form">
+          <Skeleton height={300} />
+        </div>
+      </div>
+    );
+  }
+
+  if (id && (error !== null || !user)) {
+    const notFound = error instanceof UserServiceError && error.code === 'NOT_FOUND';
+    return (
+      <div className="page">
+        <EmptyState
+          tone="error"
+          icon={<AlertIcon />}
+          title={notFound ? 'Usuário não encontrado' : 'Não foi possível carregar o usuário'}
+          description={
+            notFound
+              ? 'Esse cadastro não existe mais ou o endereço está errado. Volte para a listagem e procure pelo nome ou pela matrícula.'
+              : 'Os dados do usuário não chegaram do servidor. Confira a conexão da guarita e tente de novo.'
+          }
+        >
+          {!notFound && (
+            <Button icon={<RefreshIcon width={18} height={18} />} onClick={reload}>
+              Tentar novamente
+            </Button>
+          )}
+          <ButtonLink to="/usuarios" variant="secondary">
+            Voltar para a listagem
+          </ButtonLink>
+        </EmptyState>
+      </div>
+    );
+  }
+
+  return <UserForm key={user?.id ?? 'new'} user={user ?? null} />;
+}
