@@ -1,0 +1,39 @@
+import { useState } from 'react';
+import AuthCard from '../components/LoginForm/AuthCard';
+import LoginForm from '../components/LoginForm/LoginForm';
+import { ForgotPasswordForm, ForgotPasswordSent } from '../components/LoginForm/ForgotPasswordForm';
+
+type View = { name: 'login' } | { name: 'forgot' } | { name: 'sent'; email: string };
+
+export default function LoginPage() {
+  const [view, setView] = useState<View>({ name: 'login' });
+  const backToLogin = () => setView({ name: 'login' });
+
+  if (view.name === 'forgot') {
+    return (
+      <AuthCard
+        title="Redefinir senha"
+        subtitle="Informe o e-mail da sua conta. Enviaremos as instruções para criar uma nova senha."
+      >
+        <ForgotPasswordForm onBack={backToLogin} onSent={(email) => setView({ name: 'sent', email })} />
+      </AuthCard>
+    );
+  }
+
+  if (view.name === 'sent') {
+    return (
+      <AuthCard title="Confira seu e-mail" subtitle="Enviamos o próximo passo para redefinir sua senha.">
+        <ForgotPasswordSent email={view.email} onBack={backToLogin} />
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard
+      title="Portal de Acesso"
+      subtitle="Identifique-se para gerenciar chaves, empréstimos e auditorias do patrimônio físico."
+    >
+      <LoginForm onForgotPassword={() => setView({ name: 'forgot' })} />
+    </AuthCard>
+  );
+}
