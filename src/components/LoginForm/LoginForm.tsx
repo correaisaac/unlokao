@@ -5,6 +5,7 @@ import './LoginForm.css';
 
 interface LoginFormProps {
   onForgotPassword: () => void;
+  onSuccess: () => void;
 }
 
 interface LoginFormState {
@@ -30,7 +31,7 @@ function validate({ email, senha }: LoginFormState): FieldErrors {
   return errors;
 }
 
-export default function LoginForm({ onForgotPassword }: LoginFormProps) {
+export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProps) {
   const [form, setForm] = useState<LoginFormState>({ email: '', senha: '', lembrar: false });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [authError, setAuthError] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export default function LoginForm({ onForgotPassword }: LoginFormProps) {
     setLoading(true);
     try {
       await authService.login(form.email.trim(), form.senha);
-      // TODO: redirecionar após login (fora do escopo desta tarefa).
+      onSuccess();
     } catch {
       setAuthError('Usuário ou senha inválidos. Confira os dados e tente novamente.');
     } finally {

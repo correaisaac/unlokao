@@ -1,10 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import LoginPage from './pages/LoginPage';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App';
 import './index.css';
+import './components/ui/ui.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LoginPage />
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 );
