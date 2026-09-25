@@ -1,0 +1,34 @@
+/*
+ * Direção visual: etiqueta de chaveiro da guarita.
+ * Fundo liso em azul-petróleo; o card branco é uma etiqueta pendurada (furo no topo).
+ * Azul único como cor de ação. Um único movimento: o balanço da etiqueta ao carregar.
+ */
+:root {
+  --color-bg: #0f2a43;
+  --color-surface: #ffffff;
+  --color-ink: #10202e;
+  --color-muted: #566676;
+  --color-line: #d5dde5;
+  --color-field: #f5f8fb;
+  --color-primary: #1f5fd6;
+  --color-primary-strong: #174cae;
+  --color-focus: #9cc0ff;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-danger-line: #fecdca;
+
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-bg);
+}
