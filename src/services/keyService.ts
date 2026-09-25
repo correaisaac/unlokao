@@ -1,6 +1,8 @@
 import type { KeyFormValues, KeyListFilters, KeyRecord, KeyStatus, Paginated } from '../types/key';
+import type { WithdrawalOptions } from '../types/loan';
 import { api, type ApiPage } from './apiClient';
 import type { ApiChave, ApiChaveStatus, ApiData, ApiEmprestimo } from './apiTypes';
+import { loanService } from './loanService';
 
 const STATUS_FROM_API: Record<ApiChaveStatus, KeyStatus> = {
   disponivel: 'available',
@@ -117,12 +119,12 @@ export const keyService = {
   },
 
   /** Retirada: cria o empréstimo (prazo padrão da API: 4 horas). */
-  async registerWithdrawal(keyId: string, userId: string): Promise<void> {
-    await api('POST', '/emprestimos', { body: { chave_id: keyId, usuario_id: userId } });
+  async registerWithdrawal(keyId: string, userId: string, options?: WithdrawalOptions): Promise<void> {
+    await loanService.withdraw(keyId, userId, options);
   },
 
   /** Devolução: encerra o empréstimo aberto e a chave volta a ficar disponível. */
   async registerReturn(loanId: string): Promise<void> {
-    await api('POST', `/emprestimos/${encodeURIComponent(loanId)}/devolucao`);
+    await loanService.returnLoan(loanId);
   },
 };

@@ -1,0 +1,72 @@
+.settings__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings__inline-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.settings__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 0;
+}
+
+.settings__facts dt {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.settings__facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.settings__notice {
+  margin-bottom: 16px;
+}
+
+.settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 420px;
+}
+
+.settings__actions {
+  display: flex;
+}
+
+.settings__server {
+  margin-bottom: 8px;
+}
+
+.settings__hint {
+  margin: 0 0 12px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.settings__url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .settings__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

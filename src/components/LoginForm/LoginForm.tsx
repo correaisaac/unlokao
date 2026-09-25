@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { authService, loginErrorMessage } from '../../services/authService';
-import { EyeIcon, EyeOffIcon, LockIcon, MailIcon } from './icons';
+import { LockIcon, MailIcon } from './icons';
+import PasswordField from './PasswordField';
 import './LoginForm.css';
 
 interface LoginFormProps {
@@ -35,7 +36,6 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
   const [form, setForm] = useState<LoginFormState>({ email: '', senha: '', lembrar: false });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [authError, setAuthError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -94,37 +94,15 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
         )}
       </div>
 
-      <div className="field">
-        <label htmlFor="senha">Senha</label>
-        <div className="field__control">
-          <LockIcon className="field__icon" />
-          <input
-            id="senha"
-            name="senha"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            placeholder="••••••••"
-            value={form.senha}
-            onChange={handleChange}
-            aria-invalid={!!errors.senha}
-            aria-describedby={errors.senha ? 'senha-error' : undefined}
-          />
-          <button
-            type="button"
-            className="field__toggle"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-            aria-pressed={showPassword}
-          >
-            {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-          </button>
-        </div>
-        {errors.senha && (
-          <p id="senha-error" className="field__error">
-            {errors.senha}
-          </p>
-        )}
-      </div>
+      <PasswordField
+        id="senha"
+        name="senha"
+        label="Senha"
+        autoComplete="current-password"
+        value={form.senha}
+        onChange={handleChange}
+        error={errors.senha}
+      />
 
       <div className="login__options">
         <label className="login__remember">

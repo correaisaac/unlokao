@@ -9,6 +9,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Desabilita a confirmação (ex: quando a ação foi bloqueada por uma regra de negócio). */
   confirmDisabled?: boolean;
+  /** `primary` para ações que não apagam nada (ex: registrar devolução). */
+  confirmVariant?: 'destructive' | 'primary';
   loadingLabel: string;
   loading?: boolean;
   /** Mensagem de falha exibida dentro do diálogo. */
@@ -25,6 +27,7 @@ export default function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancelar',
   confirmDisabled = false,
+  confirmVariant = 'destructive',
   loadingLabel,
   loading = false,
   error,
@@ -66,7 +69,7 @@ export default function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button
-            variant="destructive"
+            variant={confirmVariant}
             onClick={onConfirm}
             loading={loading}
             loadingLabel={loadingLabel}

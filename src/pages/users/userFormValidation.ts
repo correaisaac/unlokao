@@ -1,4 +1,7 @@
+import { MIN_PASSWORD_LENGTH } from '../../auth/passwordRules';
 import type { UserFormValues, UserRecord } from '../../types/user';
+
+export { MIN_PASSWORD_LENGTH };
 
 export type UserFormErrors = Partial<Record<keyof UserFormValues, string>>;
 
@@ -34,7 +37,6 @@ export const USER_API_FIELDS = {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^\(\d{2}\) \d{5}-\d{4}$/;
-export const MIN_PASSWORD_LENGTH = 8;
 
 /** Aplica a máscara (00) 00000-0000 enquanto a pessoa digita. */
 export function formatPhone(input: string): string {

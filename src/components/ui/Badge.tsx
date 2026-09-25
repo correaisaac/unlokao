@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { KeyStatus } from '../../types/key';
+import type { LoanStatus } from '../../types/loan';
 import { USER_TYPE_LABEL, type UserType } from '../../types/user';
 
 type Tone = 'neutral' | 'primary' | 'violet' | 'dark' | 'warning' | 'success' | 'danger';
@@ -48,4 +49,14 @@ const USER_TYPE_TONE: Record<UserType, Tone> = {
 
 export function UserTypeBadge({ type }: { type: UserType }) {
   return <Badge tone={USER_TYPE_TONE[type]}>{USER_TYPE_LABEL[type]}</Badge>;
+}
+
+const LOAN_STATUS: Record<LoanStatus, { label: string; tone: Tone }> = {
+  open: { label: 'Em aberto', tone: 'primary' },
+  overdue: { label: 'Atrasado', tone: 'danger' },
+  returned: { label: 'Devolvido', tone: 'success' },
+};
+
+export function LoanStatusBadge({ status }: { status: LoanStatus }) {
+  return <Badge tone={LOAN_STATUS[status].tone}>{LOAN_STATUS[status].label}</Badge>;
 }
