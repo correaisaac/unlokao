@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AuthCard from '../components/LoginForm/AuthCard';
 import LoginForm from '../components/LoginForm/LoginForm';
 import { ForgotPasswordForm, ForgotPasswordSent } from '../components/LoginForm/ForgotPasswordForm';
@@ -7,6 +8,7 @@ type View = { name: 'login' } | { name: 'forgot' } | { name: 'sent'; email: stri
 
 export default function LoginPage() {
   const [view, setView] = useState<View>({ name: 'login' });
+  const navigate = useNavigate();
   const backToLogin = () => setView({ name: 'login' });
 
   if (view.name === 'forgot') {
@@ -33,7 +35,7 @@ export default function LoginPage() {
       title="Portal de Acesso"
       subtitle="Identifique-se para gerenciar chaves, empréstimos e auditorias do patrimônio físico."
     >
-      <LoginForm onForgotPassword={() => setView({ name: 'forgot' })} />
+      <LoginForm onForgotPassword={() => setView({ name: 'forgot' })} onSuccess={() => navigate('/chaves')} />
     </AuthCard>
   );
 }

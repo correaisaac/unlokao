@@ -19,6 +19,12 @@
   --color-success: #067647;
   --color-success-bg: #ecfdf3;
   --color-success-line: #abefc6;
+  --color-warning: #b54708;
+  --color-warning-bg: #fffaeb;
+  --color-warning-line: #fedf89;
+  --color-page: #eef2f6;
+  --color-primary-tint: #e8f0fd;
+  --color-line-strong: #b8c4d0;
 
   --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -34,4 +40,18 @@ body {
   font-family: var(--font-sans);
   color: var(--color-ink);
   background-color: var(--color-bg);
+}
+
+.not-found {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+.not-found__card {
+  width: 100%;
+  max-width: 480px;
+  padding-top: 24px;
 }

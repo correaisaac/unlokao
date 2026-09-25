@@ -1,0 +1,154 @@
+.reg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+.reg__card {
+  width: 100%;
+  max-width: 480px;
+}
+
+.reg__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 44px 24px 20px;
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.reg__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.reg__head h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.reg__head p {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.reg__body {
+  padding: 24px;
+}
+
+.reg__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reg__label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.reg__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--color-line);
+}
+
+.reg__facts dt {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.reg__facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.reg__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.reg__warning {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.reg__skeleton-gap {
+  height: 16px;
+}
+
+.reg__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-field);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.reg__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.reg__done-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-top: 12px;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: #fff;
+}
+
+.reg__done h2 {
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+}
+
+.reg__done p {
+  margin: 0;
+}
+
+.reg__done-hint {
+  margin-bottom: 12px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+  .reg__facts {
+    grid-template-columns: 1fr;
+  }
+}
