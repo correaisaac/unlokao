@@ -9,3 +9,7 @@
 .details__actions--end {
   justify-content: flex-end;
 }
+
+.user-form__password-note {
+  margin: 16px 0 0;
+}

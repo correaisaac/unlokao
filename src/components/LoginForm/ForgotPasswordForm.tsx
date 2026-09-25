@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { ApiError } from '../../services/apiClient';
 import { authService } from '../../services/authService';
 import { CheckIcon, MailIcon } from './icons';
 import './LoginForm.css';
@@ -35,8 +36,12 @@ export function ForgotPasswordForm({ onBack, onSent }: ForgotPasswordFormProps) 
     try {
       await authService.requestPasswordReset(value);
       onSent(value);
-    } catch {
-      setRequestError('Não foi possível enviar agora. Tente novamente em instantes.');
+    } catch (error) {
+      setRequestError(
+        error instanceof ApiError && error.status === 429
+          ? 'Muitos pedidos de redefinição. Aguarde um pouco antes de tentar de novo.'
+          : 'Não foi possível enviar agora. Tente novamente em instantes.',
+      );
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { authService } from '../../services/authService';
+import { authService, loginErrorMessage } from '../../services/authService';
 import { EyeIcon, EyeOffIcon, LockIcon, MailIcon } from './icons';
 import './LoginForm.css';
 
@@ -53,10 +53,10 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
 
     setLoading(true);
     try {
-      await authService.login(form.email.trim(), form.senha);
+      await authService.login(form.email.trim(), form.senha, form.lembrar);
       onSuccess();
-    } catch {
-      setAuthError('Usuário ou senha inválidos. Confira os dados e tente novamente.');
+    } catch (error) {
+      setAuthError(loginErrorMessage(error));
     } finally {
       setLoading(false);
     }

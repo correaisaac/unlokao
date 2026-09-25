@@ -1,15 +1,18 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertIcon, IdCardIcon, PhoneIcon, RefreshIcon, UserIcon } from '../../components/icons';
+import { AlertIcon, IdCardIcon, LockIcon, MailIcon, PhoneIcon, RefreshIcon, UserIcon } from '../../components/icons';
 import Breadcrumb from '../../components/ui/Breadcrumb';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
 import { useUser } from '../../hooks/useUsers';
-import { UserServiceError, userService } from '../../services/userService';
+import { ApiError, toFormErrors } from '../../services/apiClient';
+import { userService } from '../../services/userService';
 import { USER_TYPE_LABEL, type UserFormValues, type UserRecord, type UserType } from '../../types/user';
 import {
   EMPTY_USER_FORM,
+  MIN_PASSWORD_LENGTH,
+  USER_API_FIELDS,
   formatPhone,
   toUserFormValues,
   validateUserForm,
@@ -44,7 +47,7 @@ function UserForm({ user }: { user: UserRecord | null }) {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fieldErrors = validateUserForm(values);
+    const fieldErrors = validateUserForm(values, isNew);
     setErrors(fieldErrors);
     setSaveError(null);
     if (Object.keys(fieldErrors).length > 0) {
@@ -55,6 +58,7 @@ function UserForm({ user }: { user: UserRecord | null }) {
     const payload: UserFormValues = {
       ...values,
       name: values.name.trim(),
+      email: values.email.trim(),
       registration: values.registration.trim(),
       phone: values.phone.trim(),
     };
@@ -65,10 +69,9 @@ function UserForm({ user }: { user: UserRecord | null }) {
         state: { notice: `Cadastro de ${saved.name} ${isNew ? 'criado' : 'atualizado'}.` },
       });
     } catch (error) {
-      if (error instanceof UserServiceError && error.code === 'DUPLICATE_REGISTRATION') {
-        setErrors({
-          registration: `Já existe um usuário com a matrícula ${payload.registration}. Confira o número ou edite o cadastro existente.`,
-        });
+      const serverErrors = error instanceof ApiError ? toFormErrors(error, USER_API_FIELDS) : {};
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors);
         focusFirstInvalid();
       } else {
         setSaveError('Não foi possível salvar o usuário. O que você digitou continua na tela — tente de novo.');
@@ -111,6 +114,20 @@ function UserForm({ user }: { user: UserRecord | null }) {
                 required
               />
             </div>
+            <div className="form-grid__full">
+              <TextField
+                label="E-mail"
+                name="email"
+                type="email"
+                icon={<MailIcon width={18} height={18} />}
+                autoComplete="off"
+                placeholder="nome@instituicao.edu.br"
+                value={values.email}
+                onChange={handleChange}
+                error={errors.email}
+                required
+              />
+            </div>
             <SelectField
               label="Tipo"
               name="type"
@@ -143,7 +160,28 @@ function UserForm({ user }: { user: UserRecord | null }) {
                 optionalHint
               />
             </div>
+            {isNew && (
+              <div className="form-grid__full">
+                <TextField
+                  label="Senha de acesso"
+                  name="password"
+                  type="password"
+                  icon={<LockIcon width={18} height={18} />}
+                  autoComplete="new-password"
+                  value={values.password}
+                  onChange={handleChange}
+                  error={errors.password}
+                  hint={`Mínimo de ${MIN_PASSWORD_LENGTH} caracteres. A pessoa usa esta senha para entrar no sistema.`}
+                  required
+                />
+              </div>
+            )}
           </div>
+          {!isNew && (
+            <p className="panel__note user-form__password-note">
+              A senha não muda por esta tela. Quem esqueceu a senha usa o link “Esqueci minha senha” do login.
+            </p>
+          )}
         </section>
 
         <div className="details__actions details__actions--end">
@@ -183,7 +221,7 @@ export default function UserFormPage() {
   }
 
   if (id && (error !== null || !user)) {
-    const notFound = error instanceof UserServiceError && error.code === 'NOT_FOUND';
+    const notFound = error instanceof ApiError && error.status === 404;
     return (
       <div className="page">
         <EmptyState

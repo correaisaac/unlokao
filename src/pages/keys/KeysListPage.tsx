@@ -6,10 +6,9 @@ import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedbac
 import { SelectField, TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import Pagination from '../../components/ui/Pagination';
-import { BLOCKS, INSTITUTES } from '../../constants/locations';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
 import { useFlashNotice } from '../../hooks/useFlashNotice';
-import { useKeyList } from '../../hooks/useKeys';
+import { useKeyBlocks, useKeyList } from '../../hooks/useKeys';
 import type { KeyListFilters, KeyStatus } from '../../types/key';
 import KeyRowMenu from './KeyRowMenu';
 import '../../components/layout/AppShell.css';
@@ -20,18 +19,16 @@ const PAGE_SIZE = 8;
 
 const EMPTY_FILTERS: KeyListFilters = {
   search: '',
-  institute: '',
   block: '',
   status: '',
   page: 1,
   pageSize: PAGE_SIZE,
 };
 
-const INSTITUTE_OPTIONS = INSTITUTES.map((name) => ({ value: name, label: name }));
-const BLOCK_OPTIONS = BLOCKS.map((block) => ({ value: block, label: `Bloco ${block}` }));
 const STATUS_OPTIONS = [
   { value: 'available', label: 'Disponível' },
   { value: 'in_use', label: 'Em Uso' },
+  { value: 'unavailable', label: 'Indisponível' },
 ];
 
 function TableSkeleton() {
@@ -59,11 +56,13 @@ export default function KeysListPage() {
   const [filters, setFilters] = useState<KeyListFilters>(EMPTY_FILTERS);
   const search = useDebouncedSearch((value) => setFilters((f) => ({ ...f, search: value, page: 1 })));
   const { data, error, loading, reload } = useKeyList(filters);
+  const { data: blocks } = useKeyBlocks();
+  const blockOptions = (blocks ?? []).map((block) => ({ value: block, label: `Bloco ${block}` }));
   const [notice] = useFlashNotice();
 
-  const hasActiveFilters = !!(filters.search || filters.institute || filters.block || filters.status);
+  const hasActiveFilters = !!(filters.search || filters.block || filters.status);
 
-  const handleFilter = (name: 'institute' | 'block' | 'status') => (e: ChangeEvent<HTMLSelectElement>) =>
+  const handleFilter = (name: 'block' | 'status') => (e: ChangeEvent<HTMLSelectElement>) =>
     setFilters((f) => ({ ...f, [name]: e.target.value as KeyStatus | string, page: 1 }));
 
   const clearFilters = () => {
@@ -81,14 +80,17 @@ export default function KeysListPage() {
           <KeyTag code={key.code} />
         </td>
         <td>
-          <div className="cell-title">{key.roomName}</div>
-          <div className="cell-sub">{key.floor}</div>
+          <div className="cell-title">{key.room}</div>
+          {key.description && <div className="cell-sub">{key.description}</div>}
         </td>
         <td>
-          <div className="cell-location">
-            <span>{key.institute}</span>
+          {key.block ? (
             <BlockBadge block={key.block} />
-          </div>
+          ) : (
+            <span className="cell-none" aria-label="Sem bloco">
+              —
+            </span>
+          )}
         </td>
         <td>
           <StatusBadge status={key.status} />
@@ -144,16 +146,9 @@ export default function KeysListPage() {
 
       <div className="filters" role="group" aria-label="Filtros da listagem">
         <SelectField
-          label="Instituto"
-          placeholder="Todos"
-          options={INSTITUTE_OPTIONS}
-          value={filters.institute}
-          onChange={handleFilter('institute')}
-        />
-        <SelectField
           label="Bloco"
           placeholder="Todos"
-          options={BLOCK_OPTIONS}
+          options={blockOptions}
           value={filters.block}
           onChange={handleFilter('block')}
         />
@@ -186,7 +181,7 @@ export default function KeysListPage() {
                 <tr>
                   <th scope="col">Chave</th>
                   <th scope="col">Sala/Laboratório</th>
-                  <th scope="col">Localização</th>
+                  <th scope="col">Bloco</th>
                   <th scope="col">Status</th>
                   <th scope="col">Responsável Atual</th>
                   <th scope="col" className="cell-actions">

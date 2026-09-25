@@ -585,3 +585,21 @@ summary:focus-visible {
 .dialog__text p {
   margin: 0;
 }
+
+.badge--dark {
+  background: var(--color-bg);
+  color: #fff;
+}
+
+.status-badge--unavailable {
+  color: var(--color-muted);
+}
+
+.status-badge--unavailable .status-badge__dot {
+  background: #8a97a5;
+}
+
+.ui-control input[readonly] {
+  background: var(--color-field);
+  color: var(--color-ink);
+}

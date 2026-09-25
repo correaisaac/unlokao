@@ -19,7 +19,8 @@ import Pagination from '../../components/ui/Pagination';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
 import { useFlashNotice } from '../../hooks/useFlashNotice';
 import { useUserList } from '../../hooks/useUsers';
-import { UserServiceError, userService } from '../../services/userService';
+import { ApiError } from '../../services/apiClient';
+import { OpenLoanError, userService } from '../../services/userService';
 import { USER_TYPE_LABEL, type UserListFilters, type UserRecord, type UserType } from '../../types/user';
 import '../../components/layout/AppShell.css';
 import '../../components/ui/DataTable.css';
@@ -55,6 +56,7 @@ function TableSkeleton() {
 }
 
 function deleteBlockedMessage(user: UserRecord, keyCodes: string[]) {
+  if (keyCodes.length === 0) return `${user.name} ainda está com uma chave. Registre a devolução antes de excluir o cadastro.`;
   const keys = keyCodes.map((code) => `#${code}`).join(', ');
   return `${user.name} está com ${keyCodes.length > 1 ? 'as chaves' : 'a chave'} ${keys} e ainda não devolveu. Registre a devolução antes de excluir o cadastro.`;
 }
@@ -101,9 +103,12 @@ export default function UsersListPage() {
       setToDelete(null);
       reload();
     } catch (err) {
-      if (err instanceof UserServiceError && err.code === 'HAS_OPEN_LOAN') {
+      if (err instanceof OpenLoanError) {
         setDeleteBlocked(true);
-        setDeleteError(deleteBlockedMessage(toDelete, err.openKeyCodes));
+        setDeleteError(deleteBlockedMessage(toDelete, err.keyCodes));
+      } else if (err instanceof ApiError && err.status === 422) {
+        setDeleteBlocked(true);
+        setDeleteError('Você não pode excluir a própria conta enquanto está logado.');
       } else {
         setDeleteError('Não foi possível excluir o cadastro agora. Nada foi apagado — tente de novo.');
       }
@@ -190,7 +195,10 @@ export default function UsersListPage() {
                       <td>
                         <div className="cell-holder">
                           <Avatar name={user.name} />
-                          <span className="cell-title">{user.name}</span>
+                          <div>
+                            <div className="cell-title">{user.name}</div>
+                            <div className="cell-sub">{user.email}</div>
+                          </div>
                         </div>
                       </td>
                       <td>

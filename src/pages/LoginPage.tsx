@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useSession } from '../auth/session';
 import AuthCard from '../components/LoginForm/AuthCard';
 import LoginForm from '../components/LoginForm/LoginForm';
 import { ForgotPasswordForm, ForgotPasswordSent } from '../components/LoginForm/ForgotPasswordForm';
@@ -8,8 +9,14 @@ type View = { name: 'login' } | { name: 'forgot' } | { name: 'sent'; email: stri
 
 export default function LoginPage() {
   const [view, setView] = useState<View>({ name: 'login' });
+  const session = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from ?? '/chaves';
   const backToLogin = () => setView({ name: 'login' });
+
+  // Quem já está logado não precisa ver o login de novo.
+  if (session) return <Navigate to={from} replace />;
 
   if (view.name === 'forgot') {
     return (
@@ -35,7 +42,10 @@ export default function LoginPage() {
       title="Portal de Acesso"
       subtitle="Identifique-se para gerenciar chaves, empréstimos e auditorias do patrimônio físico."
     >
-      <LoginForm onForgotPassword={() => setView({ name: 'forgot' })} onSuccess={() => navigate('/chaves')} />
+      <LoginForm
+        onForgotPassword={() => setView({ name: 'forgot' })}
+        onSuccess={() => navigate(from, { replace: true })}
+      />
     </AuthCard>
   );
 }

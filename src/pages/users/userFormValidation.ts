@@ -4,16 +4,37 @@ export type UserFormErrors = Partial<Record<keyof UserFormValues, string>>;
 
 export const EMPTY_USER_FORM: UserFormValues = {
   name: '',
+  email: '',
   type: 'student',
   registration: '',
   phone: '',
+  password: '',
 };
 
 export function toUserFormValues(user: UserRecord): UserFormValues {
-  return { name: user.name, type: user.type, registration: user.registration, phone: user.phone };
+  return {
+    name: user.name,
+    email: user.email,
+    type: user.type,
+    registration: user.registration,
+    phone: user.phone,
+    password: '',
+  };
 }
 
+/** Campos da API → campos do formulário (para exibir os erros de validação do servidor). */
+export const USER_API_FIELDS = {
+  nome: 'name',
+  email: 'email',
+  matricula: 'registration',
+  perfil: 'type',
+  telefone: 'phone',
+  senha: 'password',
+} as const;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^\(\d{2}\) \d{5}-\d{4}$/;
+export const MIN_PASSWORD_LENGTH = 8;
 
 /** Aplica a máscara (00) 00000-0000 enquanto a pessoa digita. */
 export function formatPhone(input: string): string {
@@ -23,12 +44,23 @@ export function formatPhone(input: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
-/** Unicidade da matrícula não é validada aqui: quem decide é o backend (erro de duplicidade). */
-export function validateUserForm(values: UserFormValues): UserFormErrors {
+/**
+ * Unicidade de matrícula e e-mail não é validada aqui: quem decide é o backend (erro 409).
+ * A senha só é exigida no cadastro (`isNew`).
+ */
+export function validateUserForm(values: UserFormValues, isNew: boolean): UserFormErrors {
   const errors: UserFormErrors = {};
   if (!values.name.trim()) errors.name = 'Informe o nome completo.';
+  if (!values.email.trim()) errors.email = 'Informe o e-mail.';
+  else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Informe um e-mail válido.';
   if (!values.registration.trim()) errors.registration = 'Informe a matrícula ou o código.';
   const phone = values.phone.trim();
   if (phone && !PHONE_PATTERN.test(phone)) errors.phone = 'Use o formato (00) 00000-0000, com DDD.';
+  if (isNew) {
+    if (!values.password) errors.password = 'Defina uma senha de acesso.';
+    else if (values.password.length < MIN_PASSWORD_LENGTH) {
+      errors.password = `Use pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+    }
+  }
   return errors;
 }
