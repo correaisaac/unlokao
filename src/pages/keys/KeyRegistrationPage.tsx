@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { APP_NAME } from '../../config/brand';
 import { AlertIcon, CheckIcon, IdCardIcon, PhoneIcon, QrIcon, UserIcon } from '../../components/icons';
@@ -8,18 +8,18 @@ import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import { useKey } from '../../hooks/useKeys';
-import { KeyServiceError, keyService } from '../../services/keyService';
-import { getKeyAction, type BorrowerFormValues, type KeyAction, type KeyRecord } from '../../types/key';
+import { useUser } from '../../hooks/useUsers';
+import { ApiError } from '../../services/apiClient';
+import { keyService } from '../../services/keyService';
+import { userService } from '../../services/userService';
+import { getKeyAction, type KeyAction, type KeyRecord } from '../../types/key';
+import type { UserRecord } from '../../types/user';
 import './KeyRegistrationPage.css';
 
 const REDIRECT_DELAY_MS = 4000;
+const LOOKUP_DELAY_MS = 400;
 
-type FieldErrors = Partial<Record<keyof BorrowerFormValues, string>>;
-
-const COPY: Record<
-  KeyAction,
-  { badge: string; confirm: string; loading: string; done: string; warning: string }
-> = {
+const COPY: Record<KeyAction, { badge: string; confirm: string; loading: string; done: string; warning: string }> = {
   withdraw: {
     badge: 'Ação: Retirada',
     confirm: 'Confirmar Retirada',
@@ -36,38 +36,74 @@ const COPY: Record<
   },
 };
 
-function validate(values: BorrowerFormValues): FieldErrors {
-  const errors: FieldErrors = {};
-  if (!values.name.trim()) errors.name = 'Informe o nome completo de quem está com a chave.';
-  if (values.phone.replace(/\D/g, '').length < 10) errors.phone = 'Informe o celular com DDD.';
-  if (!values.registration.trim()) errors.registration = 'Informe a matrícula ou o código da pessoa.';
-  return errors;
-}
+type Lookup =
+  | { state: 'idle' }
+  | { state: 'searching' }
+  | { state: 'found'; user: UserRecord }
+  | { state: 'missing' }
+  | { state: 'error' };
 
 function formatReadAt(date: Date) {
   return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 function submitErrorMessage(error: unknown, action: KeyAction): string {
-  if (error instanceof KeyServiceError && error.code === 'CONFLICT') {
+  if (error instanceof ApiError && error.status === 409) {
     return 'O status desta chave mudou depois da leitura do QR Code. Leia o código de novo para ver a ação correta.';
+  }
+  if (error instanceof ApiError && error.status === 404) {
+    return 'Esta chave ou a pessoa não existe mais no sistema. Leia o QR Code de novo ou confira a listagem.';
   }
   return `Não foi possível confirmar a ${action === 'withdraw' ? 'retirada' : 'devolução'}. Nada foi registrado — tente de novo.`;
 }
 
-interface RegistrationFormProps {
-  keyRecord: KeyRecord;
-  initialValues: BorrowerFormValues;
-  prefilled: boolean;
+/** Busca a pessoa pela matrícula digitada, esperando a digitação parar. */
+function useRegistrationLookup(registration: string): Lookup {
+  const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
+
+  useEffect(() => {
+    const value = registration.trim();
+    if (!value) {
+      setLookup({ state: 'idle' });
+      return;
+    }
+    setLookup({ state: 'searching' });
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      userService
+        .findByRegistration(value)
+        .then((user) => {
+          if (!cancelled) setLookup(user ? { state: 'found', user } : { state: 'missing' });
+        })
+        .catch(() => {
+          if (!cancelled) setLookup({ state: 'error' });
+        });
+    }, LOOKUP_DELAY_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [registration]);
+
+  return lookup;
 }
 
-function RegistrationForm({ keyRecord, initialValues, prefilled }: RegistrationFormProps) {
-  const navigate = useNavigate();
-  const action = getKeyAction(keyRecord.status);
-  const copy = COPY[action];
+interface RegistrationFormProps {
+  keyRecord: KeyRecord;
+  action: KeyAction;
+  initialRegistration: string;
+}
 
-  const [values, setValues] = useState<BorrowerFormValues>(initialValues);
-  const [errors, setErrors] = useState<FieldErrors>({});
+function RegistrationForm({ keyRecord, action, initialRegistration }: RegistrationFormProps) {
+  const navigate = useNavigate();
+  const copy = COPY[action];
+  const holder = keyRecord.currentHolder;
+
+  const [registration, setRegistration] = useState(action === 'withdraw' ? initialRegistration : '');
+  const lookup = useRegistrationLookup(action === 'withdraw' ? registration : '');
+  // Na devolução, o celular do responsável vem do cadastro dele.
+  const { data: holderUser } = useUser(action === 'return' ? holder?.id : undefined);
+
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ holderName: string } | null>(null);
@@ -78,29 +114,26 @@ function RegistrationForm({ keyRecord, initialValues, prefilled }: RegistrationF
     return () => window.clearTimeout(timer);
   }, [done, navigate]);
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setValues((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-    setSubmitError(null);
-  };
+  const person =
+    action === 'return'
+      ? { name: holder?.name ?? '', phone: holderUser?.phone ?? '', registration: holder?.registration ?? '' }
+      : { name: lookup.state === 'found' ? lookup.user.name : '', phone: lookup.state === 'found' ? lookup.user.phone : '', registration };
+
+  const canSubmit = action === 'return' ? !!keyRecord.openLoanId : lookup.state === 'found';
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fieldErrors = validate(values);
-    setErrors(fieldErrors);
+    if (!canSubmit) return;
     setSubmitError(null);
-    if (Object.keys(fieldErrors).length > 0) {
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
-      return;
-    }
-
     setSubmitting(true);
     try {
-      await keyService.registerMovement(keyRecord.id, action, {
-        name: values.name.trim(),
-        phone: values.phone.trim(),
-        registration: values.registration.trim(),
-      });
-      setDone({ holderName: values.name.trim() });
+      if (action === 'withdraw' && lookup.state === 'found') {
+        await keyService.registerWithdrawal(keyRecord.id, lookup.user.id);
+        setDone({ holderName: lookup.user.name });
+      } else if (action === 'return' && keyRecord.openLoanId) {
+        await keyService.registerReturn(keyRecord.openLoanId);
+        setDone({ holderName: holder?.name ?? '' });
+      }
     } catch (error) {
       setSubmitError(submitErrorMessage(error, action));
     } finally {
@@ -129,6 +162,22 @@ function RegistrationForm({ keyRecord, initialValues, prefilled }: RegistrationF
     );
   }
 
+  const registrationHint =
+    lookup.state === 'searching'
+      ? 'Buscando cadastro…'
+      : lookup.state === 'found'
+        ? `Cadastro encontrado: ${lookup.user.name}.`
+        : action === 'withdraw'
+          ? 'Digite a matrícula ou o código, ou leia o QR Code da carteirinha.'
+          : undefined;
+
+  const registrationError =
+    lookup.state === 'missing'
+      ? 'Nenhum usuário com essa matrícula. Cadastre a pessoa em Usuários antes de registrar a retirada.'
+      : lookup.state === 'error'
+        ? 'Não foi possível buscar o cadastro agora. Tente de novo.'
+        : undefined;
+
   return (
     <div className="reg__body">
       <div className="reg__identity">
@@ -142,55 +191,56 @@ function RegistrationForm({ keyRecord, initialValues, prefilled }: RegistrationF
       <dl className="reg__facts">
         <div>
           <dt>Local</dt>
-          <dd>{keyRecord.roomName}</dd>
+          <dd>{keyRecord.room}</dd>
         </div>
         <div>
-          <dt>Instituto</dt>
-          <dd>{keyRecord.institute}</dd>
+          <dt>Bloco</dt>
+          <dd>{keyRecord.block || '—'}</dd>
         </div>
       </dl>
 
       <form className="reg__form" onSubmit={handleSubmit} noValidate>
-        {prefilled && (
-          <Alert tone="info">Dados preenchidos pela leitura do QR Code da pessoa. Confira antes de confirmar.</Alert>
+        {action === 'withdraw' && initialRegistration && (
+          <Alert tone="info">Matrícula preenchida pela leitura do QR Code da pessoa. Confira antes de confirmar.</Alert>
         )}
         {submitError && <Alert tone="error">{submitError}</Alert>}
 
         <TextField
+          label="Matrícula / Código"
+          name="registration"
+          icon={<IdCardIcon width={18} height={18} />}
+          placeholder="Matrícula do aluno ou código do servidor"
+          autoComplete="off"
+          autoFocus={action === 'withdraw'}
+          value={person.registration}
+          onChange={(e) => {
+            setRegistration(e.target.value);
+            setSubmitError(null);
+          }}
+          readOnly={action === 'return'}
+          hint={registrationHint}
+          error={registrationError}
+          required
+        />
+        <TextField
           label="Nome completo"
           name="name"
           icon={<UserIcon width={18} height={18} />}
-          autoComplete="name"
-          placeholder="Nome de quem está com a chave"
-          value={values.name}
-          onChange={handleChange}
-          error={errors.name}
-          required
+          placeholder={action === 'withdraw' ? 'Preenchido ao encontrar a matrícula' : undefined}
+          value={person.name}
+          readOnly
         />
         <TextField
           label="Celular / Contato"
           name="phone"
           type="tel"
           icon={<PhoneIcon width={18} height={18} />}
-          autoComplete="tel"
-          placeholder="(00) 00000-0000"
-          value={values.phone}
-          onChange={handleChange}
-          error={errors.phone}
-          required
-        />
-        <TextField
-          label="Matrícula / Código"
-          name="registration"
-          icon={<IdCardIcon width={18} height={18} />}
-          placeholder="Matrícula do aluno ou código do servidor"
-          value={values.registration}
-          onChange={handleChange}
-          error={errors.registration}
-          required
+          placeholder={action === 'withdraw' ? 'Preenchido ao encontrar a matrícula' : undefined}
+          value={person.phone}
+          readOnly
         />
 
-        <Button type="submit" fullWidth loading={submitting} loadingLabel={copy.loading}>
+        <Button type="submit" fullWidth loading={submitting} loadingLabel={copy.loading} disabled={!canSubmit}>
           {copy.confirm}
         </Button>
         <p className="reg__warning">{copy.warning}</p>
@@ -206,15 +256,10 @@ export default function KeyRegistrationPage() {
   // Momento da leitura do QR Code: fixado quando a tela abre.
   const [readAt] = useState(() => new Date());
 
-  // Preenchimento automático opcional: o leitor do crachá/carteirinha pode enviar ?nome=&celular=&matricula=
-  const initialValues: BorrowerFormValues = {
-    name: params.get('nome') ?? '',
-    phone: params.get('celular') ?? '',
-    registration: params.get('matricula') ?? '',
-  };
-  const prefilled = Object.values(initialValues).some(Boolean);
-
-  const notFound = error instanceof KeyServiceError && error.code === 'NOT_FOUND';
+  // Preenchimento automático opcional: o leitor do crachá/carteirinha pode enviar ?matricula=
+  const initialRegistration = params.get('matricula') ?? '';
+  const notFound = error instanceof ApiError && error.status === 404;
+  const action = keyRecord ? getKeyAction(keyRecord.status) : null;
 
   return (
     <main className="reg">
@@ -262,11 +307,26 @@ export default function KeyRegistrationPage() {
           </EmptyState>
         )}
 
-        {!loading && !error && keyRecord && (
+        {!loading && !error && keyRecord && action === null && (
+          <EmptyState
+            tone="error"
+            icon={<AlertIcon />}
+            title={`A chave #${keyRecord.code} está indisponível`}
+            description="Esta chave foi marcada como indisponível e não pode ser retirada. Para liberar, edite a chave e mude o status para Disponível."
+          >
+            <ButtonLink to={`/chaves/${keyRecord.id}`}>Editar chave</ButtonLink>
+            <Link className="btn btn--secondary" to="/chaves">
+              Ir para a listagem
+            </Link>
+          </EmptyState>
+        )}
+
+        {!loading && !error && keyRecord && action && (
           <RegistrationForm
+            key={keyRecord.id}
             keyRecord={keyRecord}
-            initialValues={initialValues}
-            prefilled={prefilled}
+            action={action}
+            initialRegistration={initialRegistration}
           />
         )}
 

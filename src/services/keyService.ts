@@ -1,157 +1,128 @@
-import type {
-  BorrowerFormValues,
-  KeyAction,
-  KeyFormValues,
-  KeyListFilters,
-  KeyRecord,
-  MovementResult,
-  Paginated,
-} from '../types/key';
-import { getKeyAction } from '../types/key';
+import type { KeyFormValues, KeyListFilters, KeyRecord, KeyStatus, Paginated } from '../types/key';
+import { api, type ApiPage } from './apiClient';
+import type { ApiChave, ApiChaveStatus, ApiData, ApiEmprestimo } from './apiTypes';
 
-/**
- * Placeholder em memória: substituir cada função pela chamada real ao LoopBack.
- * O contrato (assinaturas e erros) é o que as telas esperam.
- */
+const STATUS_FROM_API: Record<ApiChaveStatus, KeyStatus> = {
+  disponivel: 'available',
+  emprestada: 'in_use',
+  indisponivel: 'unavailable',
+};
 
-export type KeyServiceErrorCode = 'NOT_FOUND' | 'DUPLICATE' | 'IN_USE' | 'CONFLICT';
+const STATUS_TO_API: Record<KeyStatus, ApiChaveStatus> = {
+  available: 'disponivel',
+  in_use: 'emprestada',
+  unavailable: 'indisponivel',
+};
 
-export class KeyServiceError extends Error {
-  code: KeyServiceErrorCode;
-  holderName?: string;
-
-  constructor(code: KeyServiceErrorCode, holderName?: string) {
-    super(code);
-    this.code = code;
-    this.holderName = holderName;
-  }
+function toKey(chave: ApiChave, loan: ApiEmprestimo | null = null): KeyRecord {
+  return {
+    id: chave.id,
+    code: chave.codigo,
+    room: chave.espaco,
+    block: chave.bloco ?? '',
+    description: chave.descricao ?? '',
+    status: STATUS_FROM_API[chave.status],
+    currentHolder: loan
+      ? {
+          id: loan.usuario.id,
+          name: loan.usuario.nome,
+          email: loan.usuario.email,
+          registration: loan.usuario.matricula,
+        }
+      : null,
+    openLoanId: loan?.id ?? null,
+  };
 }
 
-const LATENCY_MS = 500;
-const wait = () => new Promise<void>((resolve) => setTimeout(resolve, LATENCY_MS));
-
-const person = (name: string, phone: string, registration: string) => ({ name, phone, registration });
-
-let keys: KeyRecord[] = [
-  { id: '1', code: '101', roomName: 'Sala de Aula 101', roomType: 'room', institute: 'Instituto de Computação', block: 'A', floor: '1º andar', status: 'available', currentHolder: null, technicalResponsible: null },
-  { id: '2', code: '102', roomName: 'Laboratório de Redes', roomType: 'laboratory', institute: 'Instituto de Computação', block: 'A', floor: '1º andar', status: 'in_use', currentHolder: person('Rafael Nogueira', '(21) 98877-1200', '20231045'), technicalResponsible: { name: 'Helena Prado', phone: '(21) 99111-4002' } },
-  { id: '3', code: '103', roomName: 'Laboratório de Programação', roomType: 'laboratory', institute: 'Instituto de Computação', block: 'A', floor: '1º andar', status: 'available', currentHolder: null, technicalResponsible: { name: 'Helena Prado', phone: '(21) 99111-4002' } },
-  { id: '4', code: '201', roomName: 'Sala de Aula 201', roomType: 'room', institute: 'Instituto de Computação', block: 'B', floor: '2º andar', status: 'in_use', currentHolder: person('Prof. Camila Duarte', '(21) 97766-3321', '99012'), technicalResponsible: null },
-  { id: '5', code: '204', roomName: 'Auditório Menor', roomType: 'room', institute: 'Instituto de Física', block: 'B', floor: '2º andar', status: 'available', currentHolder: null, technicalResponsible: null },
-  { id: '6', code: '210', roomName: 'Laboratório de Óptica', roomType: 'laboratory', institute: 'Instituto de Física', block: 'B', floor: '2º andar', status: 'available', currentHolder: null, technicalResponsible: { name: 'Otávio Lins', phone: '(21) 98123-7788' } },
-  { id: '7', code: '212', roomName: 'Laboratório de Mecânica', roomType: 'laboratory', institute: 'Instituto de Física', block: 'B', floor: '2º andar', status: 'in_use', currentHolder: person('Lucas Andrade', '(21) 96655-2410', '20221987'), technicalResponsible: { name: 'Otávio Lins', phone: '(21) 98123-7788' } },
-  { id: '8', code: '301', roomName: 'Laboratório de Química Orgânica', roomType: 'laboratory', institute: 'Instituto de Química', block: 'C', floor: '3º andar', status: 'available', currentHolder: null, technicalResponsible: { name: 'Marta Vilela', phone: '(21) 99555-0110' } },
-  { id: '9', code: '305', roomName: 'Sala de Reuniões', roomType: 'room', institute: 'Instituto de Química', block: 'C', floor: '3º andar', status: 'available', currentHolder: null, technicalResponsible: null },
-  { id: '10', code: '310', roomName: 'Laboratório de Análises', roomType: 'laboratory', institute: 'Instituto de Química', block: 'C', floor: '3º andar', status: 'in_use', currentHolder: person('Beatriz Moura', '(21) 98811-9090', '20230321'), technicalResponsible: { name: 'Marta Vilela', phone: '(21) 99555-0110' } },
-  { id: '11', code: '401', roomName: 'Laboratório de Microscopia', roomType: 'laboratory', institute: 'Instituto de Biologia', block: 'D', floor: '4º andar', status: 'available', currentHolder: null, technicalResponsible: { name: 'Sérgio Ramos', phone: '(21) 97444-3300' } },
-  { id: '12', code: '402', roomName: 'Sala de Aula 402', roomType: 'room', institute: 'Instituto de Biologia', block: 'D', floor: '4º andar', status: 'available', currentHolder: null, technicalResponsible: null },
-  { id: '13', code: '405', roomName: 'Laboratório de Genética', roomType: 'laboratory', institute: 'Instituto de Biologia', block: 'D', floor: '4º andar', status: 'in_use', currentHolder: person('Diego Fontes', '(21) 99000-4455', '20220876'), technicalResponsible: { name: 'Sérgio Ramos', phone: '(21) 97444-3300' } },
-  { id: '14', code: '410', roomName: 'Sala de Estudos', roomType: 'room', institute: 'Instituto de Biologia', block: 'D', floor: '4º andar', status: 'available', currentHolder: null, technicalResponsible: null },
-];
-
-const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-
-function findKey(id: string): KeyRecord {
-  const found = keys.find((k) => k.id === id);
-  if (!found) throw new KeyServiceError('NOT_FOUND');
-  return found;
+/** Empréstimos em aberto (inclui os atrasados), indexados pela chave. */
+async function openLoansByKey(): Promise<Map<string, ApiEmprestimo>> {
+  const page = await api<ApiPage<ApiEmprestimo>>('GET', '/emprestimos', {
+    query: { situacao: 'aberto', por_pagina: 100 },
+  });
+  return new Map(page.data.map((loan) => [loan.chave.id, loan]));
 }
 
-function assertUniqueCode(code: string, ignoreId?: string) {
-  if (keys.some((k) => k.code === code && k.id !== ignoreId)) throw new KeyServiceError('DUPLICATE');
-}
-
-function technicalFromForm(values: KeyFormValues) {
-  const name = values.technicalName.trim();
-  const phone = values.technicalPhone.trim();
-  return name || phone ? { name, phone } : null;
+async function openLoanOf(keyId: string): Promise<ApiEmprestimo | null> {
+  const page = await api<ApiPage<ApiEmprestimo>>('GET', '/emprestimos', {
+    query: { chave_id: keyId, situacao: 'aberto', por_pagina: 1 },
+  });
+  return page.data[0] ?? null;
 }
 
 export const keyService = {
   async listKeys(filters: KeyListFilters): Promise<Paginated<KeyRecord>> {
-    await wait();
-    const term = normalize(filters.search.trim().replace(/^#/, ''));
-    const matches = keys.filter((k) => {
-      if (filters.institute && k.institute !== filters.institute) return false;
-      if (filters.block && k.block !== filters.block) return false;
-      if (filters.status && k.status !== filters.status) return false;
-      if (!term) return true;
-      return normalize(`${k.code} ${k.roomName} ${k.institute}`).includes(term);
+    const page = await api<ApiPage<ApiChave>>('GET', '/chaves', {
+      query: {
+        pagina: filters.page,
+        por_pagina: filters.pageSize,
+        status: filters.status ? STATUS_TO_API[filters.status] : undefined,
+        bloco: filters.block,
+        busca: filters.search.trim(),
+      },
     });
-    const start = (filters.page - 1) * filters.pageSize;
+    // A API não devolve o responsável na chave: cruza com os empréstimos em aberto.
+    const loans = page.data.some((c) => c.status === 'emprestada') ? await openLoansByKey() : new Map<string, ApiEmprestimo>();
     return {
-      items: matches.slice(start, start + filters.pageSize),
-      total: matches.length,
-      page: filters.page,
-      pageSize: filters.pageSize,
+      items: page.data.map((chave) => toKey(chave, loans.get(chave.id) ?? null)),
+      total: page.meta.total,
+      page: page.meta.pagina,
+      pageSize: page.meta.por_pagina,
     };
+  },
+
+  /** Blocos existentes, para o filtro da listagem (a API não tem um endpoint de blocos). */
+  async listBlocks(): Promise<string[]> {
+    const page = await api<ApiPage<ApiChave>>('GET', '/chaves', { query: { por_pagina: 100 } });
+    const blocks = new Set(page.data.map((c) => c.bloco).filter((b): b is string => !!b));
+    return [...blocks].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   },
 
   async getKey(id: string): Promise<KeyRecord> {
-    await wait();
-    return { ...findKey(id) };
+    const { data } = await api<ApiData<ApiChave>>('GET', `/chaves/${encodeURIComponent(id)}`);
+    const loan = data.status === 'emprestada' ? await openLoanOf(id) : null;
+    return toKey(data, loan);
   },
 
+  /** 409 quando o código já está em uso. */
   async createKey(values: KeyFormValues): Promise<KeyRecord> {
-    await wait();
-    assertUniqueCode(values.code);
-    const created: KeyRecord = {
-      id: String(Date.now()),
-      code: values.code,
-      roomName: values.roomName,
-      roomType: values.roomType,
-      institute: values.institute,
-      block: values.block,
-      floor: values.floor,
-      status: 'available',
-      currentHolder: null,
-      technicalResponsible: technicalFromForm(values),
-    };
-    keys = [created, ...keys];
-    return { ...created };
+    const { data } = await api<ApiData<ApiChave>>('POST', '/chaves', {
+      body: {
+        codigo: values.code,
+        espaco: values.room,
+        bloco: values.block || undefined,
+        descricao: values.description || undefined,
+      },
+    });
+    return toKey(data);
   },
 
-  async updateKey(id: string, values: KeyFormValues): Promise<KeyRecord> {
-    await wait();
-    const current = findKey(id);
-    assertUniqueCode(values.code, id);
-    const updated: KeyRecord = {
-      ...current,
-      code: values.code,
-      roomName: values.roomName,
-      roomType: values.roomType,
-      institute: values.institute,
-      block: values.block,
-      floor: values.floor,
-      technicalResponsible: technicalFromForm(values),
-    };
-    keys = keys.map((k) => (k.id === id ? updated : k));
-    return { ...updated };
+  /** `current` é a chave antes da edição: só envia `status` quando ela não está emprestada. */
+  async updateKey(current: KeyRecord, values: KeyFormValues): Promise<KeyRecord> {
+    const { data } = await api<ApiData<ApiChave>>('PATCH', `/chaves/${encodeURIComponent(current.id)}`, {
+      body: {
+        codigo: values.code,
+        espaco: values.room,
+        bloco: values.block,
+        descricao: values.description,
+        ...(current.status === 'in_use' ? {} : { status: STATUS_TO_API[values.status] }),
+      },
+    });
+    const loan = data.status === 'emprestada' ? await openLoanOf(current.id) : null;
+    return toKey(data, loan);
   },
 
+  /** 409 quando a chave está emprestada. */
   async deleteKey(id: string): Promise<void> {
-    await wait();
-    const current = findKey(id);
-    if (current.status === 'in_use') throw new KeyServiceError('IN_USE', current.currentHolder?.name);
-    keys = keys.filter((k) => k.id !== id);
+    await api('DELETE', `/chaves/${encodeURIComponent(id)}`);
   },
 
-  /** `expectedAction` é a ação que a tela mostrou; se o status mudou desde a leitura do QR, rejeita com CONFLICT. */
-  async registerMovement(id: string, expectedAction: KeyAction, borrower: BorrowerFormValues): Promise<MovementResult> {
-    await wait();
-    const current = findKey(id);
-    const action = getKeyAction(current.status);
-    if (action !== expectedAction) throw new KeyServiceError('CONFLICT');
+  /** Retirada: cria o empréstimo (prazo padrão da API: 4 horas). */
+  async registerWithdrawal(keyId: string, userId: string): Promise<void> {
+    await api('POST', '/emprestimos', { body: { chave_id: keyId, usuario_id: userId } });
+  },
 
-    const updated: KeyRecord =
-      action === 'withdraw'
-        ? { ...current, status: 'in_use', currentHolder: borrower }
-        : { ...current, status: 'available', currentHolder: null };
-    keys = keys.map((k) => (k.id === id ? updated : k));
-    return { action, key: { ...updated } };
+  /** Devolução: encerra o empréstimo aberto e a chave volta a ficar disponível. */
+  async registerReturn(loanId: string): Promise<void> {
+    await api('POST', `/emprestimos/${encodeURIComponent(loanId)}/devolucao`);
   },
 };

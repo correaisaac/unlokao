@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../../config/brand';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { authService } from '../../services/authService';
 import { ClipboardIcon, KeyIcon, ListIcon, LogoutIcon, SettingsIcon, UsersIcon } from '../icons';
 import { Avatar } from '../ui/Feedback';
 import './AppShell.css';
@@ -51,7 +52,7 @@ export default function AppShell() {
             className="sidebar__logout"
             aria-label="Sair do sistema"
             title="Sair do sistema"
-            onClick={() => navigate('/login')}
+            onClick={() => authService.logout().then(() => navigate('/login'))}
           >
             <LogoutIcon />
           </button>

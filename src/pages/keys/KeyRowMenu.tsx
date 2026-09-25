@@ -52,6 +52,7 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
   };
 
   const movementLabel = keyRecord.status === 'available' ? 'Registrar retirada' : 'Registrar devolução';
+  const canMove = keyRecord.status !== 'unavailable';
 
   return (
     <>
@@ -77,9 +78,11 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
           <Link role="menuitem" to={`/chaves/${keyRecord.id}`} onClick={close}>
             Editar chave
           </Link>
-          <Link role="menuitem" to={`/registro/${keyRecord.id}`} onClick={close}>
-            {movementLabel}
-          </Link>
+          {canMove && (
+            <Link role="menuitem" to={`/registro/${keyRecord.id}`} onClick={close}>
+              {movementLabel}
+            </Link>
+          )}
         </div>
       )}
     </>

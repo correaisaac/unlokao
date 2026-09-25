@@ -4,11 +4,15 @@ import type { KeyListFilters } from '../types/key';
 import { useAsyncData } from './useAsyncData';
 
 export function useKeyList(filters: KeyListFilters) {
-  const { search, institute, block, status, page, pageSize } = filters;
+  const { search, block, status, page, pageSize } = filters;
   return useAsyncData(
-    () => keyService.listKeys({ search, institute, block, status, page, pageSize }),
-    [search, institute, block, status, page, pageSize],
+    () => keyService.listKeys({ search, block, status, page, pageSize }),
+    [search, block, status, page, pageSize],
   );
+}
+
+export function useKeyBlocks() {
+  return useAsyncData(() => keyService.listBlocks(), []);
 }
 
 /** Sem `id` (modo de criação) resolve com `null` sem chamar a API. */

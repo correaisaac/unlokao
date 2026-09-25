@@ -1,0 +1,15 @@
+.user-form {
+  max-width: 720px;
+}
+
+.user-form .details__actions {
+  margin-top: 24px;
+}
+
+.details__actions--end {
+  justify-content: flex-end;
+}
+
+.user-form__password-note {
+  margin: 16px 0 0;
+}

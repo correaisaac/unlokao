@@ -1,29 +1,37 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertIcon, FlaskIcon, RefreshIcon, TrashIcon } from '../../components/icons';
+import { AlertIcon, RefreshIcon, TrashIcon } from '../../components/icons';
 import Breadcrumb from '../../components/ui/Breadcrumb';
-import { Badge } from '../../components/ui/Badge';
+import { StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
-import { BLOCKS, INSTITUTES } from '../../constants/locations';
 import { useKey } from '../../hooks/useKeys';
-import { KeyServiceError, keyService } from '../../services/keyService';
+import { ApiError, toFormErrors } from '../../services/apiClient';
+import { keyService } from '../../services/keyService';
 import type { KeyFormValues, KeyRecord } from '../../types/key';
 import KeyQrPanel from './KeyQrPanel';
-import { EMPTY_KEY_FORM, toFormValues, validateKeyForm, type KeyFormErrors } from './keyFormValidation';
+import {
+  EMPTY_KEY_FORM,
+  KEY_API_FIELDS,
+  toFormValues,
+  validateKeyForm,
+  type KeyFormErrors,
+} from './keyFormValidation';
 import '../../components/layout/AppShell.css';
+import '../../components/ui/FormPage.css';
 import './KeyDetailsPage.css';
 
-const INSTITUTE_OPTIONS = INSTITUTES.map((name) => ({ value: name, label: name }));
-const BLOCK_OPTIONS = BLOCKS.map((block) => ({ value: block, label: `Bloco ${block}` }));
-const ROOM_TYPE_OPTIONS = [
-  { value: 'room', label: 'Sala' },
-  { value: 'laboratory', label: 'Laboratório' },
+const STATUS_OPTIONS = [
+  { value: 'available', label: 'Disponível' },
+  { value: 'unavailable', label: 'Indisponível' },
 ];
 
 const normalizeCode = (code: string) => code.trim().replace(/^#/, '');
+
+const focusFirstInvalid = () =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
 
 interface KeyFormProps {
   /** `null` no modo de criação. */
@@ -34,6 +42,7 @@ interface KeyFormProps {
 function KeyForm({ keyRecord, flash }: KeyFormProps) {
   const navigate = useNavigate();
   const isNew = keyRecord === null;
+  const [current, setCurrent] = useState<KeyRecord | null>(keyRecord);
   const [values, setValues] = useState<KeyFormValues>(keyRecord ? toFormValues(keyRecord) : EMPTY_KEY_FORM);
   const [errors, setErrors] = useState<KeyFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -43,8 +52,8 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const isLab = values.roomType === 'laboratory';
-  const codeLabel = keyRecord ? `#${keyRecord.code}` : '';
+  const isBorrowed = current?.status === 'in_use';
+  const codeLabel = current ? `#${current.code}` : '';
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -60,15 +69,22 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
     setSaveError(null);
     setSavedMessage(null);
     if (Object.keys(fieldErrors).length > 0) {
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      focusFirstInvalid();
       return;
     }
 
-    const payload: KeyFormValues = { ...values, code: normalizeCode(values.code) };
+    const payload: KeyFormValues = {
+      ...values,
+      code: normalizeCode(values.code),
+      room: values.room.trim(),
+      block: values.block.trim(),
+      description: values.description.trim(),
+    };
     setSaving(true);
     try {
-      if (keyRecord) {
-        const updated = await keyService.updateKey(keyRecord.id, payload);
+      if (current) {
+        const updated = await keyService.updateKey(current, payload);
+        setCurrent(updated);
         setValues(toFormValues(updated));
         setSavedMessage(`Alterações da chave #${updated.code} salvas.`);
       } else {
@@ -78,9 +94,10 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
         });
       }
     } catch (error) {
-      if (error instanceof KeyServiceError && error.code === 'DUPLICATE') {
-        setErrors({ code: `Já existe uma chave com o número #${payload.code}. Use outro número.` });
-        requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      const serverErrors = error instanceof ApiError ? toFormErrors(error, KEY_API_FIELDS) : {};
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors);
+        focusFirstInvalid();
       } else {
         setSaveError('Não foi possível salvar a chave. O que você digitou continua na tela — tente de novo.');
       }
@@ -90,16 +107,16 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
   };
 
   const handleDelete = async () => {
-    if (!keyRecord) return;
+    if (!current) return;
     setDeleting(true);
     setDeleteError(null);
     try {
-      await keyService.deleteKey(keyRecord.id);
-      navigate('/chaves', { state: { notice: `Chave #${keyRecord.code} excluída.` } });
+      await keyService.deleteKey(current.id);
+      navigate('/chaves', { state: { notice: `Chave #${current.code} excluída.` } });
     } catch (error) {
       setDeleteError(
-        error instanceof KeyServiceError && error.code === 'IN_USE'
-          ? `A chave #${keyRecord.code} está com ${error.holderName ?? 'uma pessoa'}. Registre a devolução antes de excluir.`
+        error instanceof ApiError && error.status === 409
+          ? `A chave #${current.code} está emprestada. Registre a devolução antes de excluir.`
           : 'Não foi possível excluir a chave agora. Nada foi apagado — tente de novo.',
       );
     } finally {
@@ -138,103 +155,76 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
               <TextField
                 label="Número da Chave"
                 name="code"
-                placeholder="Ex: 102"
+                placeholder="Ex: LAB-101"
                 value={values.code}
                 onChange={handleChange}
                 error={errors.code}
                 required
               />
-              <SelectField
-                label="Tipo de sala"
-                name="roomType"
-                options={ROOM_TYPE_OPTIONS}
-                value={values.roomType}
+              <TextField
+                label="Bloco"
+                name="block"
+                placeholder="Ex: A"
+                value={values.block}
                 onChange={handleChange}
+                error={errors.block}
+                optionalHint
               />
               <div className="form-grid__full">
                 <TextField
                   label="Sala/Laboratório"
-                  name="roomName"
+                  name="room"
                   placeholder="Ex: Laboratório de Redes"
-                  value={values.roomName}
+                  value={values.room}
                   onChange={handleChange}
-                  error={errors.roomName}
+                  error={errors.room}
                   required
                 />
               </div>
               <div className="form-grid__full">
-                <SelectField
-                  label="Instituto"
-                  name="institute"
-                  placeholder="Selecione o instituto"
-                  options={INSTITUTE_OPTIONS}
-                  value={values.institute}
+                <TextField
+                  label="Descrição"
+                  name="description"
+                  placeholder="Ex: Chave reserva na portaria"
+                  value={values.description}
                   onChange={handleChange}
-                  error={errors.institute}
-                  required
+                  error={errors.description}
+                  optionalHint
                 />
               </div>
-              <SelectField
-                label="Bloco"
-                name="block"
-                placeholder="Selecione o bloco"
-                options={BLOCK_OPTIONS}
-                value={values.block}
-                onChange={handleChange}
-                error={errors.block}
-                required
-              />
-              <TextField
-                label="Prédio / andar"
-                name="floor"
-                placeholder="Ex: 2º andar"
-                value={values.floor}
-                onChange={handleChange}
-                error={errors.floor}
-                required
-              />
             </div>
           </section>
 
-          <section className="panel">
-            <div className="panel__head">
-              <h2>Responsável Técnico</h2>
-              <Badge tone="warning" icon={<FlaskIcon width={14} height={14} />}>
-                Obrigatório p/ laboratórios
-              </Badge>
-            </div>
-            {!isLab && (
-              <p className="panel__note">Este campo só é exigido quando o tipo de sala é Laboratório.</p>
-            )}
-            <div className="form-grid">
-              <TextField
-                label="Nome do Responsável"
-                name="technicalName"
-                autoComplete="off"
-                value={values.technicalName}
-                onChange={handleChange}
-                error={errors.technicalName}
-                required={isLab}
-                optionalHint={!isLab}
-              />
-              <TextField
-                label="Celular / Contato"
-                name="technicalPhone"
-                type="tel"
-                autoComplete="off"
-                placeholder="(00) 00000-0000"
-                value={values.technicalPhone}
-                onChange={handleChange}
-                error={errors.technicalPhone}
-                required={isLab}
-                optionalHint={!isLab}
-              />
-            </div>
-          </section>
+          {current && (
+            <section className="panel">
+              <h2>Situação</h2>
+              {isBorrowed ? (
+                <div className="status-note">
+                  <StatusBadge status="in_use" />
+                  <p>
+                    Esta chave está emprestada. O status só volta a Disponível quando a devolução é registrada no
+                    Registro de Chave.
+                  </p>
+                </div>
+              ) : (
+                <div className="form-grid">
+                  <SelectField
+                    label="Status"
+                    name="status"
+                    options={STATUS_OPTIONS}
+                    value={values.status}
+                    onChange={handleChange}
+                    error={errors.status}
+                    hint="Use Indisponível para chaves fora de circulação, como em manutenção."
+                  />
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         <aside className="details__side">
-          <KeyQrPanel keyRecord={keyRecord} />
+          <KeyQrPanel keyRecord={current} />
         </aside>
 
         <div className="details__actions">
@@ -303,7 +293,7 @@ export default function KeyDetailsPage() {
   }
 
   if (id && (error !== null || !keyRecord)) {
-    const notFound = error instanceof KeyServiceError && error.code === 'NOT_FOUND';
+    const notFound = error instanceof ApiError && error.status === 404;
     return (
       <div className="page">
         <EmptyState
