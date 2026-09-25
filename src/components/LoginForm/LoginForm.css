@@ -245,32 +245,36 @@
   }
 }
 
-.modal {
-  position: fixed;
-  inset: 0;
+.login__back {
+  align-self: center;
+  font-size: 0.875rem;
+}
+
+.status {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-line);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.status p {
+  margin: 0;
+}
+
+.status__icon {
   display: grid;
+  flex: none;
   place-items: center;
-  padding: 16px;
-  background: rgba(15, 23, 42, 0.5);
-}
-
-.modal__box {
-  width: 100%;
-  max-width: 360px;
-  padding: 24px;
-  border-radius: 16px;
-  background: var(--color-surface);
-}
-
-.modal__box h2 {
-  margin: 0 0 8px;
-  font-size: 1.125rem;
-}
-
-.modal__box p {
-  margin: 0 0 16px;
-  color: var(--color-muted);
-  font-size: 0.9rem;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: #fff;
 }
 
 /* Foco visível */

@@ -46,3 +46,9 @@ export const EyeOffIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="m2 2 20 20" />
   </Icon>
 );
+
+export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="m5 12 5 5 9-10" />
+  </Icon>
+);
