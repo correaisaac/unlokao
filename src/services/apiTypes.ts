@@ -32,10 +32,13 @@ export interface ApiEmprestimo {
   id: string;
   usuario: ApiPessoa;
   chave: Pick<ApiChave, 'id' | 'codigo' | 'espaco' | 'bloco'>;
+  entregue_por: ApiPessoa | null;
+  recebido_por: ApiPessoa | null;
   retirada_em: string;
   prazo: string;
   devolvida_em: string | null;
   atrasado: boolean;
+  observacao: string | null;
 }
 
 export interface ApiData<T> {

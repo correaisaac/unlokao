@@ -5,7 +5,7 @@ import { AlertIcon, CheckIcon, IdCardIcon, PhoneIcon, QrIcon, UserIcon } from '.
 import { Badge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
-import { TextField } from '../../components/ui/Fields';
+import { SelectField, TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import { useKey } from '../../hooks/useKeys';
 import { useUser } from '../../hooks/useUsers';
@@ -13,10 +13,17 @@ import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import { userService } from '../../services/userService';
 import { getKeyAction, type KeyAction, type KeyRecord } from '../../types/key';
+import { DEADLINE_HOURS, DEFAULT_DEADLINE_HOURS } from '../../types/loan';
 import type { UserRecord } from '../../types/user';
 import './KeyRegistrationPage.css';
 
 const REDIRECT_DELAY_MS = 4000;
+const MAX_NOTE_LENGTH = 255;
+
+const DEADLINE_OPTIONS = DEADLINE_HOURS.map((hours) => ({
+  value: String(hours),
+  label: hours === 24 ? 'Até amanhã (24 horas)' : `${hours} horas${hours === DEFAULT_DEADLINE_HOURS ? ' (padrão)' : ''}`,
+}));
 const LOOKUP_DELAY_MS = 400;
 
 const COPY: Record<KeyAction, { badge: string; confirm: string; loading: string; done: string; warning: string }> = {
@@ -100,6 +107,8 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
   const holder = keyRecord.currentHolder;
 
   const [registration, setRegistration] = useState(action === 'withdraw' ? initialRegistration : '');
+  const [deadlineHours, setDeadlineHours] = useState(String(DEFAULT_DEADLINE_HOURS));
+  const [note, setNote] = useState('');
   const lookup = useRegistrationLookup(action === 'withdraw' ? registration : '');
   // Na devolução, o celular do responsável vem do cadastro dele.
   const { data: holderUser } = useUser(action === 'return' ? holder?.id : undefined);
@@ -128,7 +137,7 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
     setSubmitting(true);
     try {
       if (action === 'withdraw' && lookup.state === 'found') {
-        await keyService.registerWithdrawal(keyRecord.id, lookup.user.id);
+        await keyService.registerWithdrawal(keyRecord.id, lookup.user.id, { deadlineHours: Number(deadlineHours), note });
         setDone({ holderName: lookup.user.name });
       } else if (action === 'return' && keyRecord.openLoanId) {
         await keyService.registerReturn(keyRecord.openLoanId);
@@ -239,6 +248,27 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
           value={person.phone}
           readOnly
         />
+
+        {action === 'withdraw' && (
+          <>
+            <SelectField
+              label="Prazo para devolver"
+              name="deadline"
+              options={DEADLINE_OPTIONS}
+              value={deadlineHours}
+              onChange={(e) => setDeadlineHours(e.target.value)}
+            />
+            <TextField
+              label="Observação"
+              name="note"
+              placeholder="Ex: aula de reposição, devolve após o intervalo"
+              maxLength={MAX_NOTE_LENGTH}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              optionalHint
+            />
+          </>
+        )}
 
         <Button type="submit" fullWidth loading={submitting} loadingLabel={copy.loading} disabled={!canSubmit}>
           {copy.confirm}

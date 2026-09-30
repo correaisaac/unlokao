@@ -170,3 +170,52 @@
   background: var(--color-danger-bg);
   color: var(--color-danger);
 }
+
+.data-table--wide {
+  min-width: 940px;
+}
+
+.cell-late {
+  margin-top: 2px;
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border: 1px solid #c3d6f8;
+  border-radius: 999px;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.filter-chip button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.filter-chip button:hover {
+  background: rgba(31, 95, 214, 0.14);
+}
+
+.cell-nowrap {
+  white-space: nowrap;
+}
+
+.cell-below-tag {
+  margin-top: 8px;
+}

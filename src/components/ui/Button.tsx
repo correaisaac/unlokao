@@ -3,8 +3,10 @@ import { Link, type LinkProps } from 'react-router-dom';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'destructive' | 'ghost';
 
-function classNames(variant: Variant, fullWidth?: boolean, extra?: string) {
-  return ['btn', `btn--${variant}`, fullWidth ? 'btn--full' : '', extra ?? ''].filter(Boolean).join(' ');
+function classNames(variant: Variant, fullWidth?: boolean, extra?: string, small?: boolean) {
+  return ['btn', `btn--${variant}`, fullWidth ? 'btn--full' : '', small ? 'btn--sm' : '', extra ?? '']
+    .filter(Boolean)
+    .join(' ');
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,6 +16,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loadingLabel?: string;
   icon?: ReactNode;
   fullWidth?: boolean;
+  size?: 'md' | 'sm';
 }
 
 export default function Button({
@@ -22,6 +25,7 @@ export default function Button({
   loadingLabel,
   icon,
   fullWidth,
+  size = 'md',
   className,
   children,
   disabled,
@@ -31,7 +35,7 @@ export default function Button({
   return (
     <button
       type={type}
-      className={classNames(variant, fullWidth, className)}
+      className={classNames(variant, fullWidth, className, size === 'sm')}
       disabled={disabled || loading}
       aria-busy={loading}
       {...rest}

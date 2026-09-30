@@ -1,0 +1,65 @@
+.dialog.loan-dialog {
+  max-width: 480px;
+}
+
+.loan-dialog__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.loan-dialog__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.loan-dialog__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--color-line);
+}
+
+.loan-dialog__facts dt {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.loan-dialog__facts dd {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.loan-dialog__sub {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.loan-dialog__late {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.loans-alert {
+  margin-bottom: 16px;
+}
+
+.loans-alert .alert {
+  align-items: center;
+}
+
+.loans-alert__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}

@@ -5,7 +5,7 @@ React + TypeScript + Vite, consumindo a API em [`unlokao-api`](../unlokao-api) (
 
 ## Rodando localmente
 
-1. **API** (veja o README de `unlokao-api`; use a branch `feat/emprestimos-e-infra`):
+1. **API** (veja o README de `unlokao-api`; a branch `develop` já inclui empréstimos, CORS e a documentação Swagger):
 
    ```sh
    docker compose up -d       # Postgres
@@ -28,13 +28,19 @@ e ajuste `VITE_API_URL` (em produção, inclua a origem do front em `CORS_ORIGIN
 
 ## Como o frontend usa a API
 
-| Tela | Endpoints |
-|---|---|
-| Login / sair / esqueci a senha | `POST /login`, `POST /logout`, `POST /senha/esqueci` |
-| Listagem de chaves | `GET /chaves` (busca, status, bloco, paginação) + `GET /emprestimos?situacao=aberto` para o responsável |
-| Cadastro e edição de chave | `POST /chaves`, `PATCH /chaves/:id`, `DELETE /chaves/:id` |
-| Registro de chave (QR) | `GET /chaves/:id`, `GET /usuarios?busca=` (matrícula), `POST /emprestimos`, `POST /emprestimos/:id/devolucao` |
-| Usuários | `GET/POST /usuarios`, `GET/PATCH/DELETE /usuarios/:id` |
+| Tela | Rota | Endpoints |
+|---|---|---|
+| Login, sair, esqueci a senha | `/login` | `POST /login`, `POST /logout`, `POST /senha/esqueci` |
+| Redefinir senha (link do e-mail) | `/redefinir-senha?token=` | `POST /senha/redefinir` |
+| Listagem de chaves | `/chaves` | `GET /chaves` (busca, status, bloco, paginação) + `GET /emprestimos?situacao=aberto` para o responsável |
+| Cadastro e edição de chave | `/chaves/novo`, `/chaves/:id` | `POST /chaves`, `PATCH /chaves/:id`, `DELETE /chaves/:id` |
+| Registro de chave (QR) | `/registro/:chaveId` | `GET /chaves/:id`, `GET /usuarios?busca=` (matrícula), `POST /emprestimos` (com prazo e observação), `POST /emprestimos/:id/devolucao` |
+| Empréstimos | `/emprestimos` | `GET /emprestimos` (situação, chave, usuário), `GET /emprestimos/:id`, `POST /emprestimos/:id/devolucao` |
+| Usuários | `/usuarios`, `/usuarios/novo`, `/usuarios/:id` | `GET/POST /usuarios`, `GET/PATCH/DELETE /usuarios/:id` |
+| Configurações | `/configuracoes` | `GET /me`, `PUT /me/senha`, `GET /health` |
+
+Os filtros da tela de Empréstimos ficam na URL (`?situacao=todos&chave=<id>` ou `&usuario=<id>`): o "Ver histórico" do menu da chave e o atalho
+de empréstimos na lista de usuários abrem a tela já filtrada.
 
 O código de acesso fica em `src/services/` (um serviço por assunto, todos sobre `apiClient.ts`). A sessão (token) fica em
 `src/auth/session.ts`: `sessionStorage`, ou `localStorage` quando "Lembrar-me" está marcado. Um `401` da API limpa a sessão e
@@ -42,5 +48,5 @@ volta para o login.
 
 ## Ainda com placeholder
 
-- QR Code (imagem, "Imprimir Etiqueta" e "Baixar PNG"): `src/services/qrService.ts`.
-- Tela de redefinição de senha (a página que recebe `?token=` do e-mail) e as telas de Empréstimos Ativos e Configurações.
+- QR Code (imagem, "Imprimir Etiqueta" e "Baixar PNG"): `src/services/qrService.ts`. A API não tem endpoint de QR Code.
+- `GET /me/emprestimos` (empréstimos do próprio usuário logado) não é usado: o admin da guarita não pega chave em nome próprio.

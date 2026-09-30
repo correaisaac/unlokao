@@ -21,7 +21,7 @@ export function Skeleton({ width = '100%', height = 14 }: { width?: number | str
 }
 
 interface AlertProps {
-  tone: 'error' | 'success' | 'info';
+  tone: 'error' | 'success' | 'info' | 'warning';
   children: ReactNode;
 }
 

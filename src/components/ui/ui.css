@@ -603,3 +603,27 @@ summary:focus-visible {
   background: var(--color-field);
   color: var(--color-ink);
 }
+
+.btn--sm {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+}
+
+.alert--warning {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-line);
+  color: var(--color-warning);
+}
+
+.badge--danger {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-line);
+  color: var(--color-danger);
+}
+
+.badge--success {
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-line);
+  color: var(--color-success);
+}

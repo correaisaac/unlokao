@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertIcon,
+  HistoryIcon,
   PencilIcon,
   PlusIcon,
   RefreshIcon,
@@ -214,6 +215,14 @@ export default function UsersListPage() {
                       </td>
                       <td className="cell-actions">
                         <div className="row-actions">
+                          <Link
+                            className="icon-btn"
+                            to={`/emprestimos?usuario=${user.id}&situacao=todos`}
+                            aria-label={`Ver empréstimos de ${user.name}`}
+                            title="Ver empréstimos"
+                          >
+                            <HistoryIcon width={18} height={18} />
+                          </Link>
                           <Link
                             className="icon-btn"
                             to={`/usuarios/${user.id}`}

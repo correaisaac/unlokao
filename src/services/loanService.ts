@@ -1,0 +1,90 @@
+import type { Person } from '../types/key';
+import type { LoanListFilters, LoanRecord, LoanStatus, WithdrawalOptions } from '../types/loan';
+import type { Paginated } from '../types/key';
+import { api, type ApiPage } from './apiClient';
+import type { ApiData, ApiEmprestimo, ApiPessoa } from './apiTypes';
+
+const STATUS_TO_API: Record<LoanStatus, string> = {
+  open: 'aberto',
+  overdue: 'atrasado',
+  returned: 'devolvido',
+};
+
+function toPerson(pessoa: ApiPessoa): Person {
+  return { id: pessoa.id, name: pessoa.nome, email: pessoa.email, registration: pessoa.matricula };
+}
+
+export function toLoan(emprestimo: ApiEmprestimo): LoanRecord {
+  const status: LoanStatus = emprestimo.devolvida_em ? 'returned' : emprestimo.atrasado ? 'overdue' : 'open';
+  return {
+    id: emprestimo.id,
+    key: {
+      id: emprestimo.chave.id,
+      code: emprestimo.chave.codigo,
+      room: emprestimo.chave.espaco,
+      block: emprestimo.chave.bloco ?? '',
+    },
+    borrower: toPerson(emprestimo.usuario),
+    handedOverBy: emprestimo.entregue_por ? toPerson(emprestimo.entregue_por) : null,
+    receivedBy: emprestimo.recebido_por ? toPerson(emprestimo.recebido_por) : null,
+    withdrawnAt: emprestimo.retirada_em,
+    dueAt: emprestimo.prazo,
+    returnedAt: emprestimo.devolvida_em,
+    note: emprestimo.observacao ?? '',
+    status,
+  };
+}
+
+export const loanService = {
+  /** Do mais recente para o mais antigo. */
+  async listLoans(filters: LoanListFilters): Promise<Paginated<LoanRecord>> {
+    const page = await api<ApiPage<ApiEmprestimo>>('GET', '/emprestimos', {
+      query: {
+        pagina: filters.page,
+        por_pagina: filters.pageSize,
+        situacao: filters.status ? STATUS_TO_API[filters.status] : undefined,
+        chave_id: filters.keyId,
+        usuario_id: filters.userId,
+      },
+    });
+    return {
+      items: page.data.map(toLoan),
+      total: page.meta.total,
+      page: page.meta.pagina,
+      pageSize: page.meta.por_pagina,
+    };
+  },
+
+  /** Quantos empréstimos estão atrasados agora. */
+  async countOverdue(): Promise<number> {
+    const page = await api<ApiPage<ApiEmprestimo>>('GET', '/emprestimos', {
+      query: { situacao: 'atrasado', por_pagina: 1 },
+    });
+    return page.meta.total;
+  },
+
+  async getLoan(id: string): Promise<LoanRecord> {
+    const { data } = await api<ApiData<ApiEmprestimo>>('GET', `/emprestimos/${encodeURIComponent(id)}`);
+    return toLoan(data);
+  },
+
+  /** Retirada. Sem `options`, a API usa o prazo padrão de 4 horas. 409 quando a chave não está disponível. */
+  async withdraw(keyId: string, userId: string, options?: WithdrawalOptions): Promise<LoanRecord> {
+    const note = options?.note.trim();
+    const { data } = await api<ApiData<ApiEmprestimo>>('POST', '/emprestimos', {
+      body: {
+        chave_id: keyId,
+        usuario_id: userId,
+        prazo: options ? new Date(Date.now() + options.deadlineHours * 3_600_000).toISOString() : undefined,
+        observacao: note || undefined,
+      },
+    });
+    return toLoan(data);
+  },
+
+  /** Devolução: a chave volta a ficar disponível e o admin logado é registrado como quem recebeu. 409 se já foi devolvida. */
+  async returnLoan(id: string): Promise<LoanRecord> {
+    const { data } = await api<ApiData<ApiEmprestimo>>('POST', `/emprestimos/${encodeURIComponent(id)}/devolucao`);
+    return toLoan(data);
+  },
+};

@@ -78,6 +78,9 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
           <Link role="menuitem" to={`/chaves/${keyRecord.id}`} onClick={close}>
             Editar chave
           </Link>
+          <Link role="menuitem" to={`/emprestimos?chave=${keyRecord.id}&situacao=todos`} onClick={close}>
+            Ver histórico
+          </Link>
           {canMove && (
             <Link role="menuitem" to={`/registro/${keyRecord.id}`} onClick={close}>
               {movementLabel}

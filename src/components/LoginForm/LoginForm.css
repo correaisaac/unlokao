@@ -272,3 +272,14 @@
     padding: 44px 20px 24px;
   }
 }
+
+.login__hint {
+  margin: 6px 0 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+/* Link com a aparência do botão principal do card de acesso */
+.login__link-button {
+  text-decoration: none;
+}

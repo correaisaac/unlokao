@@ -40,11 +40,37 @@ export const authService = {
     }
   },
 
+  /** Dados atuais da conta logada. */
+  async me(): Promise<ApiUsuario> {
+    const { data } = await api<ApiData<ApiUsuario>>('GET', '/me');
+    return data;
+  },
+
+  /** Troca a própria senha. A API encerra as outras sessões e mantém esta. 422 quando a senha atual está errada. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await api('PUT', '/me/senha', { body: { senha_atual: currentPassword, senha: newPassword } });
+  },
+
+  /** Conclui a redefinição pelo link do e-mail. O token vale 1 hora e só pode ser usado uma vez (422 se expirou). */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await api('POST', '/senha/redefinir', { auth: false, body: { token, senha: newPassword } });
+  },
+
   /** A API responde 204 sempre, exista o e-mail ou não. */
   async requestPasswordReset(email: string): Promise<void> {
     await api('POST', '/senha/esqueci', { auth: false, body: { email } });
   },
 };
+
+/** Confere se a API e o banco estão no ar ('GET /health'). */
+export async function checkServerHealth(): Promise<boolean> {
+  try {
+    await api('GET', '/health', { auth: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Mensagem exibida na tela de login, sem detalhes técnicos. */
 export function loginErrorMessage(error: unknown): string {
