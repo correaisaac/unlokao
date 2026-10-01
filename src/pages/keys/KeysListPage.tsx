@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
-import { AlertIcon, KeyIcon, PlusIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
+import { AlertIcon, KeyIcon, PlusIcon, RefreshIcon, SearchIcon, SearchXIcon, SwapIcon } from '../../components/icons';
 import { BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
@@ -131,6 +131,9 @@ export default function KeysListPage() {
               onChange={search.onChange}
             />
           </div>
+          <ButtonLink to="/chaves/retirada" variant="secondary" icon={<SwapIcon width={18} height={18} />}>
+            Retirada de Chave
+          </ButtonLink>
           <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
             Nova Chave
           </ButtonLink>

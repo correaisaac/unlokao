@@ -22,7 +22,6 @@ import {
 } from '../users/userFormValidation';
 import '../../components/layout/AppShell.css';
 import '../../components/ui/FormPage.css';
-import '../keys/KeyDetailsPage.css';
 import './SettingsPage.css';
 
 const TYPE_FROM_API: Record<ApiPerfil, UserType> = {

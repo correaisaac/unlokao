@@ -10,6 +10,7 @@ import { useUser } from '../../hooks/useUsers';
 import { ApiError, toFormErrors } from '../../services/apiClient';
 import { userService } from '../../services/userService';
 import { USER_TYPE_LABEL, type UserFormValues, type UserRecord, type UserType } from '../../types/user';
+import UserQrPanel from './UserQrPanel';
 import {
   EMPTY_USER_FORM,
   USER_API_FIELDS,
@@ -97,7 +98,8 @@ function UserForm({ user }: { user: UserRecord | null }) {
         </div>
       )}
 
-      <form className="user-form" onSubmit={handleSubmit} noValidate>
+      <form className="details__grid" onSubmit={handleSubmit} noValidate>
+        <div className="details__main">
         <section className="panel">
           <h2>Dados do Usuário</h2>
           <div className="form-grid">
@@ -184,6 +186,11 @@ function UserForm({ user }: { user: UserRecord | null }) {
             </p>
           )}
         </section>
+        </div>
+
+        <aside className="details__side">
+          <UserQrPanel user={user} />
+        </aside>
 
         <div className="details__actions details__actions--end">
           <div className="details__actions-main">
