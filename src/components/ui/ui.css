@@ -627,3 +627,95 @@ summary:focus-visible {
   border: 1px solid var(--color-success-line);
   color: var(--color-success);
 }
+
+/* Menu suspenso ancorado a um botão (usePopoverMenu): ações por linha, submenu da sidebar etc. */
+.popover-menu__trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.popover-menu__trigger:hover,
+.popover-menu__trigger[aria-expanded='true'] {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+.popover-menu {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 224px;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 28px -8px rgba(6, 18, 30, 0.3);
+}
+
+.popover-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.popover-menu__item svg {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.popover-menu__item:hover,
+.popover-menu__item:focus-visible {
+  background: var(--color-page);
+}
+
+.popover-menu__item:focus-visible {
+  outline-offset: -3px;
+}
+
+.popover-menu__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--color-line);
+}
+
+/* Destaque reservado para a ação mais provável dentro do menu (ex: retirar/devolver). */
+.popover-menu__item--accent {
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+.popover-menu__item--accent svg {
+  color: var(--color-primary);
+}
+
+.popover-menu__item--accent:hover,
+.popover-menu__item--accent:focus-visible {
+  background: var(--color-primary-tint);
+}
+
+/* Regras de senha que ainda faltam: encolhe conforme a pessoa digita. */
+.password-checklist {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}

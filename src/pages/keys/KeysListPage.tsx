@@ -13,7 +13,6 @@ import type { KeyListFilters, KeyStatus } from '../../types/key';
 import KeyRowMenu from './KeyRowMenu';
 import '../../components/layout/AppShell.css';
 import '../../components/ui/DataTable.css';
-import './KeysListPage.css';
 
 const PAGE_SIZE = 8;
 

@@ -1,47 +1,80 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../../config/brand';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { authService } from '../../services/authService';
-import { ClipboardIcon, KeyIcon, ListIcon, LogoutIcon, SettingsIcon, UsersIcon } from '../icons';
+import { ClipboardIcon, KeyIcon, ListIcon, LogoutIcon, MenuIcon, UsersIcon } from '../icons';
 import { Avatar } from '../ui/Feedback';
+import SidebarSettingsNav from './SidebarSettingsNav';
 import './AppShell.css';
 
 const NAV_ITEMS: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/chaves', label: 'Listagem de Chaves', icon: <ListIcon /> },
   { to: '/emprestimos', label: 'Empréstimos Ativos', icon: <ClipboardIcon /> },
   { to: '/usuarios', label: 'Usuários', icon: <UsersIcon /> },
-  { to: '/configuracoes', label: 'Configurações', icon: <SettingsIcon /> },
 ];
+
+const COLLAPSE_KEY = 'unlokao.sidebarCollapsed';
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(COLLAPSE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export default function AppShell() {
   const user = useCurrentUser();
   const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
+    } catch {
+      // preferência não persiste, mas a tela continua funcionando
+    }
+  }, [collapsed]);
 
   return (
-    <div className="shell">
+    <div className={`shell${collapsed ? ' shell--collapsed' : ''}`}>
       <a className="skip-link" href="#conteudo">
         Ir para o conteúdo
       </a>
 
       <aside className="sidebar">
-        <div className="sidebar__brand">
-          <span className="sidebar__badge">
-            <KeyIcon />
-          </span>
-          {APP_NAME}
+        <div className="sidebar__top">
+          <div className="sidebar__brand">
+            <span className="sidebar__badge">
+              <KeyIcon />
+            </span>
+            <span className="sidebar__brand-name">{APP_NAME}</span>
+          </div>
+          <button
+            type="button"
+            className="sidebar__toggle sidebar__toggle--emphasis"
+            aria-pressed={collapsed}
+            aria-controls="sidebar-nav"
+            aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+            title={collapsed ? 'Expandir menu' : 'Recolher menu'}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            <MenuIcon />
+          </button>
         </div>
 
-        <nav className="sidebar__nav" aria-label="Navegação principal">
+        <nav id="sidebar-nav" className="sidebar__nav" aria-label="Navegação principal">
           {NAV_ITEMS.map((item) => (
-            <NavLink key={item.to} to={item.to} className="sidebar__link">
+            <NavLink key={item.to} to={item.to} className="sidebar__link" title={item.label}>
               {item.icon}
-              {item.label}
+              <span className="sidebar__link-label">{item.label}</span>
             </NavLink>
           ))}
+          <SidebarSettingsNav collapsed={collapsed} />
         </nav>
 
-        <div className="sidebar__user">
+        <div className="sidebar__user" title={collapsed ? `${user.name} — ${user.role}` : undefined}>
           <Avatar name={user.name} />
           <div className="sidebar__user-info">
             <strong>{user.name}</strong>

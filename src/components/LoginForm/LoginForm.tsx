@@ -1,4 +1,6 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { checkLoginLock, clearLoginAttempts, describeLockRemaining, registerFailedLogin } from '../../auth/loginAttempts';
+import { ApiError } from '../../services/apiClient';
 import { authService, loginErrorMessage } from '../../services/authService';
 import { LockIcon, MailIcon } from './icons';
 import PasswordField from './PasswordField';
@@ -18,6 +20,7 @@ interface LoginFormState {
 type FieldErrors = Partial<Record<'email' | 'senha', string>>;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOCK_CHECK_INTERVAL_MS = 15_000;
 
 // "E-mail ou usuário": se houver "@", exige formato de e-mail válido.
 function validate({ email, senha }: LoginFormState): FieldErrors {
@@ -36,27 +39,65 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
   const [form, setForm] = useState<LoginFormState>({ email: '', senha: '', lembrar: false });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [authError, setAuthError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [lockedUntil, setLockedUntil] = useState<Date | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Reavalia o bloqueio periodicamente, para o formulário se destravar sozinho quando os 30
+  // minutos passarem, sem precisar que a pessoa tente de novo para descobrir isso.
+  useEffect(() => {
+    if (!lockedUntil) return;
+    const id = window.setInterval(() => setLockedUntil(checkLoginLock(form.email)), LOCK_CHECK_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [lockedUntil, form.email]);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, type, value, checked } = e.target;
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     setAuthError(null);
+    setWarning(null);
+    if (name === 'email') setLockedUntil(checkLoginLock(value));
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const email = form.email.trim();
+
+    const currentLock = checkLoginLock(email);
+    if (currentLock) {
+      setLockedUntil(currentLock);
+      return;
+    }
+
     const fieldErrors = validate(form);
     setErrors(fieldErrors);
     setAuthError(null);
+    setWarning(null);
     if (Object.keys(fieldErrors).length > 0) return;
 
     setLoading(true);
     try {
-      await authService.login(form.email.trim(), form.senha, form.lembrar);
+      await authService.login(email, form.senha, form.lembrar);
+      clearLoginAttempts(email);
       onSuccess();
     } catch (error) {
-      setAuthError(loginErrorMessage(error));
+      // Só credenciais erradas (401) entram na contagem; conta certa mas sem permissão, ou o
+      // próprio limite da API por IP (429), são outra coisa e não devem travar o e-mail.
+      if (error instanceof ApiError && error.status === 401) {
+        const result = registerFailedLogin(email);
+        if (result.lockedUntil) {
+          setLockedUntil(result.lockedUntil);
+        } else {
+          setAuthError(loginErrorMessage(error));
+          setWarning(
+            result.shouldWarn
+              ? `Você errou a senha 3 vezes. Mais um erro e o acesso com ${email} fica bloqueado por 30 minutos.`
+              : null,
+          );
+        }
+      } else {
+        setAuthError(loginErrorMessage(error));
+      }
     } finally {
       setLoading(false);
     }
@@ -64,10 +105,23 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
 
   return (
     <form className="login__form" onSubmit={handleSubmit} noValidate>
-      {authError && (
+      {lockedUntil ? (
         <div className="login__alert" role="alert">
-          {authError}
+          Muitas tentativas erradas. Por segurança, este e-mail fica bloqueado {describeLockRemaining(lockedUntil)}.
         </div>
+      ) : (
+        <>
+          {authError && (
+            <div className="login__alert" role="alert">
+              {authError}
+            </div>
+          )}
+          {warning && (
+            <div className="login__alert login__alert--warning" role="alert">
+              {warning}
+            </div>
+          )}
+        </>
       )}
 
       <div className="field">
@@ -102,6 +156,7 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
         value={form.senha}
         onChange={handleChange}
         error={errors.senha}
+        disabled={!!lockedUntil}
       />
 
       <div className="login__options">
@@ -114,7 +169,7 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
         </button>
       </div>
 
-      <button type="submit" className="login__submit" disabled={loading} aria-busy={loading}>
+      <button type="submit" className="login__submit" disabled={loading || !!lockedUntil} aria-busy={loading}>
         {loading ? (
           <>
             <span className="spinner" aria-hidden="true" />

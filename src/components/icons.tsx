@@ -245,3 +245,20 @@ export const XIcon = (p: IconProps) => (
     <path d="M18 6 6 18M6 6l12 12" />
   </Icon>
 );
+
+/** Troca de mãos: usado em "Registrar retirada/devolução". */
+export const SwapIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m16 3 4 4-4 4" />
+    <path d="M4 7h16" />
+    <path d="m8 21-4-4 4-4" />
+    <path d="M20 17H4" />
+  </Icon>
+);
+
+/** Hambúrguer: recolher/expandir a sidebar. */
+export const MenuIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+);
