@@ -10,6 +10,11 @@ export function useLoanList(filters: LoanListFilters) {
   );
 }
 
+export function useMyLoans(filters: Pick<LoanListFilters, 'status' | 'page' | 'pageSize'>) {
+  const { status, page, pageSize } = filters;
+  return useAsyncData(() => loanService.listMyLoans({ status, page, pageSize }), [status, page, pageSize]);
+}
+
 export function useOverdueCount() {
   return useAsyncData(() => loanService.countOverdue(), []);
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useSession } from '../auth/session';
+import { accessLevelOf, homePathFor } from '../auth/roles';
+import { sessionStore, useSession, type Session } from '../auth/session';
 import AuthCard from '../components/LoginForm/AuthCard';
 import LoginForm from '../components/LoginForm/LoginForm';
 import { ForgotPasswordForm, ForgotPasswordSent } from '../components/LoginForm/ForgotPasswordForm';
@@ -12,11 +13,13 @@ export default function LoginPage() {
   const session = useSession();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/chaves';
+  // Volta para a tela que pediu o login (ex: o QR Code de uma chave) ou vai para a inicial do perfil.
+  const from = (location.state as { from?: string } | null)?.from;
+  const target = (current: Session | null) => from ?? homePathFor(accessLevelOf(current?.user));
   const backToLogin = () => setView({ name: 'login' });
 
   // Quem já está logado não precisa ver o login de novo.
-  if (session) return <Navigate to={from} replace />;
+  if (session) return <Navigate to={target(session)} replace />;
 
   if (view.name === 'forgot') {
     return (
@@ -40,11 +43,11 @@ export default function LoginPage() {
   return (
     <AuthCard
       title="Portal de Acesso"
-      subtitle="Identifique-se para gerenciar chaves, empréstimos e auditorias do patrimônio físico."
+      subtitle="Identifique-se para acessar o sistema de empréstimo de chaves."
     >
       <LoginForm
         onForgotPassword={() => setView({ name: 'forgot' })}
-        onSuccess={() => navigate(from, { replace: true })}
+        onSuccess={() => navigate(target(sessionStore.get()), { replace: true })}
       />
     </AuthCard>
   );

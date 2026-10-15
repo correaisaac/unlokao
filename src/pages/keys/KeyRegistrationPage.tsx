@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAccessLevel } from '../../auth/roles';
 import { APP_NAME } from '../../config/brand';
 import { AlertIcon, CheckIcon, IdCardIcon, PhoneIcon, QrIcon, UserIcon } from '../../components/icons';
 import { Badge } from '../../components/ui/Badge';
@@ -164,6 +165,9 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
             : `A chave #${keyRecord.code} voltou a ficar disponível.`}
         </p>
         <p className="reg__done-hint">Voltando para a listagem em instantes.</p>
+        <ButtonLink to="/chaves/retirada" icon={<QrIcon width={18} height={18} />}>
+          Ler outro QR Code
+        </ButtonLink>
         <ButtonLink to="/chaves" variant="secondary">
           Voltar para a listagem agora
         </ButtonLink>
@@ -182,7 +186,7 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
 
   const registrationError =
     lookup.state === 'missing'
-      ? 'Nenhum usuário com essa matrícula. Cadastre a pessoa em Usuários antes de registrar a retirada.'
+      ? 'Nenhum usuário com essa matrícula. A pessoa precisa ser cadastrada por um administrador antes da retirada.'
       : lookup.state === 'error'
         ? 'Não foi possível buscar o cadastro agora. Tente de novo.'
         : undefined;
@@ -290,6 +294,7 @@ export default function KeyRegistrationPage() {
   const initialRegistration = params.get('matricula') ?? '';
   const notFound = error instanceof ApiError && error.status === 404;
   const action = keyRecord ? getKeyAction(keyRecord.status) : null;
+  const isAdmin = useAccessLevel() === 'admin';
 
   return (
     <main className="reg">
@@ -342,9 +347,13 @@ export default function KeyRegistrationPage() {
             tone="error"
             icon={<AlertIcon />}
             title={`A chave #${keyRecord.code} está indisponível`}
-            description="Esta chave foi marcada como indisponível e não pode ser retirada. Para liberar, edite a chave e mude o status para Disponível."
+            description={
+              isAdmin
+                ? 'Esta chave foi marcada como indisponível e não pode ser retirada. Para liberar, edite a chave e mude o status para Disponível.'
+                : 'Esta chave foi marcada como indisponível e não pode ser retirada. Só um administrador pode liberá-la.'
+            }
           >
-            <ButtonLink to={`/chaves/${keyRecord.id}`}>Editar chave</ButtonLink>
+            {isAdmin && <ButtonLink to={`/chaves/${keyRecord.id}`}>Editar chave</ButtonLink>}
             <Link className="btn btn--secondary" to="/chaves">
               Ir para a listagem
             </Link>

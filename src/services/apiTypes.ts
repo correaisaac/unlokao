@@ -1,7 +1,7 @@
 /** Formatos das respostas da API (espelham a especificação OpenAPI em /api/openapi). */
 
 export type ApiChaveStatus = 'disponivel' | 'emprestada' | 'indisponivel';
-export type ApiPerfil = 'aluno' | 'professor' | 'servidor' | 'admin';
+export type ApiPerfil = 'aluno' | 'professor' | 'servidor' | 'guarda' | 'admin';
 
 export interface ApiChave {
   id: string;

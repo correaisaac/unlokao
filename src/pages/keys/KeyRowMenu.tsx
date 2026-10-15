@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAccessLevel } from '../../auth/roles';
 import { HistoryIcon, MoreIcon, PencilIcon, SwapIcon } from '../../components/icons';
 import { PopoverMenuPortal, usePopoverMenu } from '../../hooks/usePopoverMenu';
 import type { KeyRecord } from '../../types/key';
@@ -9,6 +10,7 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
 
   const movementLabel = keyRecord.status === 'available' ? 'Registrar retirada' : 'Registrar devolução';
   const canMove = keyRecord.status !== 'unavailable';
+  const isAdmin = useAccessLevel() === 'admin';
 
   return (
     <>
@@ -32,10 +34,12 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
             style={{ top: position.top, right: position.right }}
             onKeyDown={moveFocus}
           >
-            <Link role="menuitem" className="popover-menu__item" to={`/chaves/${keyRecord.id}`} onClick={close}>
-              <PencilIcon width={17} height={17} />
-              Editar chave
-            </Link>
+            {isAdmin && (
+              <Link role="menuitem" className="popover-menu__item" to={`/chaves/${keyRecord.id}`} onClick={close}>
+                <PencilIcon width={17} height={17} />
+                Editar chave
+              </Link>
+            )}
             <Link
               role="menuitem"
               className="popover-menu__item"

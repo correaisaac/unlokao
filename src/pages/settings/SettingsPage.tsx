@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '../../auth/passwordRules';
+import { canOperateDesk, useAccessLevel } from '../../auth/roles';
 import { sessionStore, useSession } from '../../auth/session';
 import { IdCardIcon, LockIcon, MailIcon, PhoneIcon, RefreshIcon, ShieldIcon, UserIcon } from '../../components/icons';
 import { UserTypeBadge } from '../../components/ui/Badge';
@@ -28,6 +29,7 @@ const TYPE_FROM_API: Record<ApiPerfil, UserType> = {
   aluno: 'student',
   professor: 'professor',
   servidor: 'staff',
+  guarda: 'guard',
   admin: 'admin',
 };
 
@@ -54,6 +56,8 @@ const focusFirstInvalid = () =>
 
 function ProfileForm({ account }: { account: ApiUsuario }) {
   const session = useSession();
+  // A API só deixa o admin editar cadastros (`PATCH /usuarios/:id`); os outros perfis só consultam.
+  const canEdit = useAccessLevel() === 'admin';
   const [values, setValues] = useState<UserFormValues>(() => toFormValues(account));
   const [errors, setErrors] = useState<UserFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -69,6 +73,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!canEdit) return;
     const fieldErrors = validateUserForm(values, false);
     setErrors(fieldErrors);
     setSaved(false);
@@ -129,6 +134,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.name}
           onChange={handleChange}
           error={errors.name}
+          readOnly={!canEdit}
           required
         />
         <TextField
@@ -140,6 +146,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.email}
           onChange={handleChange}
           error={errors.email}
+          readOnly={!canEdit}
           required
         />
         <TextField
@@ -150,6 +157,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.registration}
           onChange={handleChange}
           error={errors.registration}
+          readOnly={!canEdit}
           required
         />
         <TextField
@@ -162,20 +170,27 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.phone}
           onChange={handleChange}
           error={errors.phone}
+          readOnly={!canEdit}
           optionalHint
         />
 
         <div className="profile-role">
           <span className="profile-role__label">Perfil de acesso</span>
           <UserTypeBadge type={values.type} />
-          <p className="settings__hint">Só a equipe de TI muda isso, para ninguém perder o próprio acesso por engano.</p>
+          <p className="settings__hint">
+            {canEdit
+              ? 'Só a equipe de TI muda isso, para ninguém perder o próprio acesso por engano.'
+              : 'Para corrigir algum dado, procure a administração. A senha você troca na aba Segurança.'}
+          </p>
         </div>
 
-        <div className="settings__actions">
-          <Button type="submit" loading={saving} loadingLabel="Salvando...">
-            Salvar perfil
-          </Button>
-        </div>
+        {canEdit && (
+          <div className="settings__actions">
+            <Button type="submit" loading={saving} loadingLabel="Salvando...">
+              Salvar perfil
+            </Button>
+          </div>
+        )}
       </form>
     </section>
   );
@@ -377,6 +392,8 @@ function ServerPanel() {
 }
 
 export default function SettingsPage() {
+  // O painel do servidor é para quem opera a guarita; para o usuário comum seria só ruído técnico.
+  const showServer = canOperateDesk(useAccessLevel());
   // A aba também vive na URL (?aba=perfil|seguranca): é o que o submenu "Configurações" da
   // sidebar abre diretamente, e permite voltar para a mesma aba ao recarregar a página.
   const [params, setParams] = useSearchParams();
@@ -416,9 +433,11 @@ export default function SettingsPage() {
             {tab === 'perfil' ? <ProfilePanel /> : <PasswordPanel />}
           </div>
         </div>
-        <aside className="details__side">
-          <ServerPanel />
-        </aside>
+        {showServer && (
+          <aside className="details__side">
+            <ServerPanel />
+          </aside>
+        )}
       </div>
     </div>
   );

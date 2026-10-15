@@ -7,6 +7,7 @@ const TYPE_FROM_API: Record<ApiPerfil, UserType> = {
   aluno: 'student',
   professor: 'professor',
   servidor: 'staff',
+  guarda: 'guard',
   admin: 'admin',
 };
 
@@ -14,6 +15,7 @@ const TYPE_TO_API: Record<UserType, ApiPerfil> = {
   student: 'aluno',
   professor: 'professor',
   staff: 'servidor',
+  guard: 'guarda',
   admin: 'admin',
 };
 

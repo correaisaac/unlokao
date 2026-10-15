@@ -12,12 +12,19 @@ export interface QrCodeImage {
  * informação desatualizada (ex.: status da chave mudou depois da etiqueta impressa).
  */
 function registrationUrl(keyId: string): string {
-  return `${window.location.origin}/registro/${encodeURIComponent(keyId)}`;
+  return QR_TEST_URL ?? `${window.location.origin}/registro/${encodeURIComponent(keyId)}`;
 }
 
 function userProfileUrl(userId: string): string {
-  return `${window.location.origin}/usuarios/${encodeURIComponent(userId)}`;
+  return QR_TEST_URL ?? `${window.location.origin}/usuarios/${encodeURIComponent(userId)}`;
 }
+
+/**
+ * Só para testar a leitura: com `VITE_QR_TEST_URL` definido (ex: no `.env.local`), todo QR Code gerado
+ * aponta para esse link no lugar da chave/pessoa. O leitor da guarita não reconhece esses QR Codes.
+ */
+const QR_TEST_URL: string | undefined = import.meta.env.VITE_QR_TEST_URL || undefined;
+if (QR_TEST_URL) console.warn(`[qrService] QR Codes de teste apontando para ${QR_TEST_URL}`);
 
 const QR_OPTIONS: QRCode.QRCodeToDataURLOptions = {
   errorCorrectionLevel: 'M',
@@ -117,7 +124,7 @@ export const qrService = {
   },
 
   /** Baixa a carteirinha do usuário (QR + nome + matrícula) como PNG. */
-  async downloadUserPng(user: UserRecord): Promise<void> {
+  async downloadUserPng(user: Pick<UserRecord, 'id' | 'name' | 'registration'>): Promise<void> {
     const canvas = await buildLabelCanvas(userProfileUrl(user.id), user.name, `Matrícula ${user.registration}`);
     downloadCanvas(canvas, `usuario-${user.registration}-qrcode.png`);
   },

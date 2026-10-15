@@ -1,14 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../../config/brand';
 import { IdCardIcon, KeyIcon, QrIcon } from '../../components/icons';
 import Button from '../../components/ui/Button';
 import { TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
+import QrCameraScanner from '../../components/ui/QrCameraScanner';
 import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import { userService } from '../../services/userService';
-import { getKeyAction, type KeyRecord } from '../../types/key';
+import type { KeyRecord } from '../../types/key';
 import './KeyRegistrationPage.css';
 import './KeyWithdrawalScanPage.css';
 
@@ -16,7 +17,10 @@ type Step = 'chave' | 'usuario';
 
 const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
-/** Aceita a URL completa do QR (ex: .../registro/<id>) ou só o código, caso o leitor devolva o texto puro. */
+/**
+ * Aceita a URL completa do QR (ex: .../registro/<id>, de qualquer endereço em que a etiqueta foi
+ * gerada) ou só o id, caso o leitor devolva o texto puro.
+ */
 function extractId(raw: string, segment: 'registro' | 'usuarios'): string | null {
   const text = raw.trim();
   const match = text.match(new RegExp(`/${segment}/(${UUID_PATTERN})`, 'i'));
@@ -24,11 +28,19 @@ function extractId(raw: string, segment: 'registro' | 'usuarios'): string | null
   return new RegExp(`^${UUID_PATTERN}$`, 'i').test(text) ? text : null;
 }
 
-const KEY_STATUS_MESSAGE: Partial<Record<KeyRecord['status'], string>> = {
-  in_use: 'Esta chave já está emprestada. Para devolvê-la, leia o QR Code dela de novo — a tela de devolução abre sozinha.',
-  unavailable: 'Esta chave está marcada como indisponível. Edite a chave para liberar antes de retirar.',
-};
+/** Leu o QR de uma pessoa no lugar do da chave (ou vice-versa)? Ajuda a dar uma mensagem certeira. */
+function isQrOf(raw: string, segment: 'registro' | 'usuarios'): boolean {
+  return new RegExp(`/${segment}/${UUID_PATTERN}`, 'i').test(raw);
+}
 
+/**
+ * Leitor de QR Code da guarita (admin ou guarda).
+ *
+ * 1. Lê o QR da chave. Disponível → segue para a pessoa; emprestada → abre direto a devolução.
+ * 2. Lê o QR da carteirinha (ou digita a matrícula) → abre a confirmação da retirada, com prazo e observação.
+ *
+ * Funciona com a câmera do aparelho ou com um leitor USB, que "digita" o conteúdo do QR no campo de texto.
+ */
 export default function KeyWithdrawalScanPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>('chave');
@@ -42,6 +54,9 @@ export default function KeyWithdrawalScanPage() {
   const [usuarioError, setUsuarioError] = useState<string | null>(null);
   const [usuarioLoading, setUsuarioLoading] = useState(false);
 
+  // Câmera e campo de texto podem disparar quase juntos: só uma leitura é conferida por vez.
+  const busy = useRef(false);
+
   const reset = () => {
     setStep('chave');
     setChave(null);
@@ -51,19 +66,29 @@ export default function KeyWithdrawalScanPage() {
     setUsuarioError(null);
   };
 
-  const handleChaveSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const id = extractId(chaveInput, 'registro');
+  const readKey = async (raw: string) => {
+    if (busy.current) return;
+    const id = extractId(raw, 'registro');
     if (!id) {
-      setChaveError('Isso não parece um QR Code de chave. Leia o código colado na chave ou na porta da sala.');
+      setChaveError(
+        isQrOf(raw, 'usuarios')
+          ? 'Esse é o QR Code de uma pessoa. Primeiro leia o QR Code da chave.'
+          : `Isso não parece um QR Code de chave (lido: "${raw.trim().slice(0, 80)}"). Leia o código colado na chave ou na porta da sala.`,
+      );
       return;
     }
+    busy.current = true;
     setChaveError(null);
     setChaveLoading(true);
     try {
       const key = await keyService.getKey(id);
-      if (getKeyAction(key.status) !== 'withdraw') {
-        setChaveError(KEY_STATUS_MESSAGE[key.status] ?? 'Esta chave não pode ser retirada agora.');
+      if (key.status === 'in_use') {
+        // Chave emprestada: o próximo passo é a devolução, que já sabe quem está com ela.
+        navigate(`/registro/${key.id}`);
+        return;
+      }
+      if (key.status === 'unavailable') {
+        setChaveError(`A chave #${key.code} está marcada como indisponível e não pode ser retirada agora.`);
         return;
       }
       setChave(key);
@@ -71,23 +96,36 @@ export default function KeyWithdrawalScanPage() {
     } catch (error) {
       setChaveError(
         error instanceof ApiError && error.status === 404
-          ? 'Esta chave não existe no sistema. Leia o QR Code de novo ou cadastre a chave antes.'
+          ? 'Esta chave não existe no sistema. Leia o QR Code de novo ou peça para um administrador cadastrá-la.'
           : 'Não foi possível confirmar essa chave agora. Tente ler o QR Code de novo.',
       );
     } finally {
+      busy.current = false;
       setChaveLoading(false);
       setChaveInput('');
     }
   };
 
-  const handleUsuarioSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!chave) return;
-    const id = extractId(usuarioInput, 'usuarios');
-    if (!id) {
-      setUsuarioError('Isso não parece um QR Code de usuário. Leia o QR Code da carteirinha da pessoa.');
+  const readUser = async (raw: string) => {
+    if (!chave || busy.current) return;
+    const text = raw.trim();
+    if (!text) {
+      setUsuarioError('Leia o QR Code da carteirinha ou digite a matrícula.');
       return;
     }
+    if (isQrOf(text, 'registro')) {
+      setUsuarioError('Esse é o QR Code de uma chave. Agora leia o QR Code da carteirinha da pessoa.');
+      return;
+    }
+
+    const id = extractId(text, 'usuarios');
+    if (!id) {
+      // Não é QR de carteirinha: trata como matrícula digitada; a confirmação busca a pessoa.
+      navigate(`/registro/${chave.id}?matricula=${encodeURIComponent(text)}`);
+      return;
+    }
+
+    busy.current = true;
     setUsuarioError(null);
     setUsuarioLoading(true);
     try {
@@ -96,13 +134,19 @@ export default function KeyWithdrawalScanPage() {
     } catch (error) {
       setUsuarioError(
         error instanceof ApiError && error.status === 404
-          ? 'Essa pessoa não existe no sistema. Leia o QR Code de novo ou cadastre o usuário antes.'
+          ? 'Essa pessoa não existe no sistema (ou foi desativada). Peça para um administrador conferir o cadastro.'
           : 'Não foi possível identificar essa pessoa agora. Tente ler o QR Code de novo.',
       );
     } finally {
+      busy.current = false;
       setUsuarioLoading(false);
       setUsuarioInput('');
     }
+  };
+
+  const submit = (read: (raw: string) => Promise<void>, value: string) => (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    void read(value);
   };
 
   return (
@@ -113,8 +157,12 @@ export default function KeyWithdrawalScanPage() {
             <QrIcon />
           </span>
           <div>
-            <h1 id="scan-title">Retirada de Chave</h1>
-            <p>{step === 'chave' ? 'Passo 1 de 2 — leia o QR Code da chave' : 'Passo 2 de 2 — leia o QR Code do usuário'}</p>
+            <h1 id="scan-title">Leitor de QR Code</h1>
+            <p>
+              {step === 'chave'
+                ? 'Passo 1 de 2 — leia o QR Code da chave'
+                : 'Passo 2 de 2 — leia o QR Code da carteirinha'}
+            </p>
           </div>
         </header>
 
@@ -124,31 +172,38 @@ export default function KeyWithdrawalScanPage() {
               <KeyIcon width={16} height={16} /> Chave
             </li>
             <li className={step === 'usuario' ? 'is-active' : ''}>
-              <IdCardIcon width={16} height={16} /> Usuário
+              <IdCardIcon width={16} height={16} /> Pessoa
             </li>
           </ol>
 
           {step === 'chave' && (
-            <form className="reg__form" onSubmit={handleChaveSubmit} noValidate>
-              <TextField
-                label="QR Code da chave"
-                name="chave"
-                icon={<KeyIcon width={18} height={18} />}
-                placeholder="Leia o QR Code colado na chave"
-                autoComplete="off"
-                autoFocus
-                value={chaveInput}
-                onChange={(e) => {
-                  setChaveInput(e.target.value);
-                  setChaveError(null);
-                }}
-                hint="Aponte o leitor para o QR Code da chave que será retirada."
-                error={chaveError ?? undefined}
+            <>
+              <QrCameraScanner
+                key="chave"
+                label="Câmera para ler o QR Code da chave"
+                paused={chaveLoading}
+                onScan={(text) => void readKey(text)}
               />
-              <Button type="submit" fullWidth loading={chaveLoading} loadingLabel="Verificando chave...">
-                Confirmar leitura
-              </Button>
-            </form>
+              <form className="reg__form" onSubmit={submit(readKey, chaveInput)} noValidate>
+                <TextField
+                  label="Ou use o leitor USB / cole o código"
+                  name="chave"
+                  icon={<KeyIcon width={18} height={18} />}
+                  placeholder="QR Code da chave"
+                  autoComplete="off"
+                  value={chaveInput}
+                  onChange={(e) => {
+                    setChaveInput(e.target.value);
+                    setChaveError(null);
+                  }}
+                  hint="Chave disponível segue para a retirada; chave emprestada abre a devolução."
+                  error={chaveError ?? undefined}
+                />
+                <Button type="submit" fullWidth loading={chaveLoading} loadingLabel="Verificando chave...">
+                  Confirmar leitura
+                </Button>
+              </form>
+            </>
           )}
 
           {step === 'usuario' && chave && (
@@ -160,24 +215,29 @@ export default function KeyWithdrawalScanPage() {
                   {chave.block && <span className="scan-summary__hint"> · Bloco {chave.block}</span>}
                 </div>
               </div>
-              <form className="reg__form" onSubmit={handleUsuarioSubmit} noValidate>
+              <QrCameraScanner
+                key="usuario"
+                label="Câmera para ler o QR Code da carteirinha"
+                paused={usuarioLoading}
+                onScan={(text) => void readUser(text)}
+              />
+              <form className="reg__form" onSubmit={submit(readUser, usuarioInput)} noValidate>
                 <TextField
-                  label="QR Code do usuário"
+                  label="Ou digite a matrícula / use o leitor USB"
                   name="usuario"
                   icon={<IdCardIcon width={18} height={18} />}
-                  placeholder="Leia o QR Code da carteirinha da pessoa"
+                  placeholder="Matrícula ou QR Code da carteirinha"
                   autoComplete="off"
-                  autoFocus
                   value={usuarioInput}
                   onChange={(e) => {
                     setUsuarioInput(e.target.value);
                     setUsuarioError(null);
                   }}
-                  hint="Aponte o leitor para o QR Code de identificação da pessoa."
+                  hint="A pessoa mostra a carteirinha no celular (Minha carteirinha) ou impressa."
                   error={usuarioError ?? undefined}
                 />
-                <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando usuário...">
-                  Confirmar leitura
+                <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando pessoa...">
+                  Continuar
                 </Button>
                 <button type="button" className="scan-restart" onClick={reset}>
                   Ler outra chave

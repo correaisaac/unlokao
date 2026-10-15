@@ -1,13 +1,14 @@
-export type UserType = 'student' | 'professor' | 'staff' | 'admin';
+export type UserType = 'student' | 'professor' | 'staff' | 'guard' | 'admin';
 
 export const USER_TYPE_LABEL: Record<UserType, string> = {
   student: 'Aluno',
   professor: 'Professor',
   staff: 'Servidor',
+  guard: 'Guarda',
   admin: 'Administrador',
 };
 
-/** Pessoa cadastrada no sistema: quem retira/devolve chaves e também quem pode entrar (admin). */
+/** Pessoa cadastrada no sistema: quem retira/devolve chaves, o guarda que as entrega e o admin. */
 export interface UserRecord {
   id: string;
   name: string;

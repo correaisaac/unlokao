@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
-import { AlertIcon, KeyIcon, PlusIcon, RefreshIcon, SearchIcon, SearchXIcon, SwapIcon } from '../../components/icons';
+import { useAccessLevel } from '../../auth/roles';
+import { AlertIcon, KeyIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
 import { BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
@@ -58,6 +59,8 @@ export default function KeysListPage() {
   const { data: blocks } = useKeyBlocks();
   const blockOptions = (blocks ?? []).map((block) => ({ value: block, label: `Bloco ${block}` }));
   const [notice] = useFlashNotice();
+  // Só o admin cadastra e edita chaves; o guarda consulta a lista e opera o leitor de QR Code.
+  const isAdmin = useAccessLevel() === 'admin';
 
   const hasActiveFilters = !!(filters.search || filters.block || filters.status);
 
@@ -118,7 +121,7 @@ export default function KeysListPage() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1 className="page__title">Gerenciamento de Chaves</h1>
+        <h1 className="page__title">{isAdmin ? 'Gerenciamento de Chaves' : 'Chaves'}</h1>
         <div className="page-head__actions">
           <div className="page-head__search">
             <TextField
@@ -131,12 +134,18 @@ export default function KeysListPage() {
               onChange={search.onChange}
             />
           </div>
-          <ButtonLink to="/chaves/retirada" variant="secondary" icon={<SwapIcon width={18} height={18} />}>
-            Retirada de Chave
+          <ButtonLink
+            to="/chaves/retirada"
+            variant={isAdmin ? 'secondary' : 'primary'}
+            icon={<QrIcon width={18} height={18} />}
+          >
+            Ler QR Code
           </ButtonLink>
-          <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
-            Nova Chave
-          </ButtonLink>
+          {isAdmin && (
+            <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
+              Nova Chave
+            </ButtonLink>
+          )}
         </div>
       </header>
 
@@ -225,11 +234,17 @@ export default function KeysListPage() {
           <EmptyState
             icon={<KeyIcon />}
             title="Nenhuma chave cadastrada"
-            description="Cadastre a primeira chave para gerar o QR Code que será colado na chave ou na porta da sala."
+            description={
+              isAdmin
+                ? 'Cadastre a primeira chave para gerar o QR Code que será colado na chave ou na porta da sala.'
+                : 'Ainda não há chaves cadastradas. Um administrador precisa cadastrá-las antes dos empréstimos.'
+            }
           >
-            <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
-              Cadastrar primeira chave
-            </ButtonLink>
+            {isAdmin && (
+              <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
+                Cadastrar primeira chave
+              </ButtonLink>
+            )}
           </EmptyState>
         )}
 

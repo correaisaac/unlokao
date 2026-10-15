@@ -1,0 +1,71 @@
+.qr-camera {
+  margin-bottom: 20px;
+}
+
+/* O qr-scanner desenha a moldura da área de leitura como irmã do <video>: o pai precisa ser `relative`. */
+.qr-camera__frame {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-ink);
+}
+
+.qr-camera__frame--off {
+  background: var(--color-field);
+  border: 1px dashed var(--color-line-strong);
+}
+
+.qr-camera__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qr-camera__frame--off .qr-camera__video {
+  visibility: hidden;
+}
+
+.qr-camera__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.qr-camera__overlay--busy {
+  flex-direction: row;
+  background: rgb(16 32 46 / 55%);
+}
+
+.qr-camera__overlay--error {
+  color: var(--color-ink);
+  font-weight: 400;
+}
+
+.qr-camera__overlay--error svg {
+  color: var(--color-warning);
+}
+
+.qr-camera__overlay--error p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Moldura e contorno desenhados pelo qr-scanner */
+.qr-camera .scan-region-highlight-svg,
+.qr-camera .code-outline-highlight {
+  stroke: #fff !important;
+}

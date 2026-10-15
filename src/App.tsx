@@ -1,6 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import RequireAuth from './auth/RequireAuth';
+import RequireRole from './auth/RequireRole';
+import { homePathFor, useAccessLevel } from './auth/roles';
+import { useSession } from './auth/session';
 import AppShell from './components/layout/AppShell';
+import MyAccountPage from './pages/account/MyAccountPage';
 import LoansListPage from './pages/loans/LoansListPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -13,26 +17,46 @@ import KeysListPage from './pages/keys/KeysListPage';
 import UserFormPage from './pages/users/UserFormPage';
 import UsersListPage from './pages/users/UsersListPage';
 
+/** "/" leva cada perfil para a própria tela inicial. */
+function HomeRedirect() {
+  const session = useSession();
+  const level = useAccessLevel();
+  return <Navigate to={session ? homePathFor(level) : '/login'} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/chaves" replace />} />
+      <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
 
       <Route element={<RequireAuth />}>
-        <Route path="/registro/:chaveId" element={<KeyRegistrationPage />} />
-        <Route path="/chaves/retirada" element={<KeyWithdrawalScanPage />} />
+        {/* Guarita (admin ou guarda): leitor de QR Code e confirmação de retirada/devolução, em tela cheia. */}
+        <Route element={<RequireRole allow={['admin', 'guarda']} />}>
+          <Route path="/registro/:chaveId" element={<KeyRegistrationPage />} />
+          <Route path="/chaves/retirada" element={<KeyWithdrawalScanPage />} />
+        </Route>
 
         <Route element={<AppShell />}>
-          <Route path="/chaves" element={<KeysListPage />} />
-          <Route path="/chaves/novo" element={<KeyDetailsPage />} />
-          <Route path="/chaves/:id" element={<KeyDetailsPage />} />
-          <Route path="/emprestimos" element={<LoansListPage />} />
-          <Route path="/usuarios" element={<UsersListPage />} />
-          <Route path="/usuarios/novo" element={<UserFormPage />} />
-          <Route path="/usuarios/:id" element={<UserFormPage />} />
+          {/* Todo perfil */}
+          <Route path="/minha-conta" element={<MyAccountPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />
+
+          {/* Guarita (admin ou guarda) */}
+          <Route element={<RequireRole allow={['admin', 'guarda']} />}>
+            <Route path="/chaves" element={<KeysListPage />} />
+            <Route path="/emprestimos" element={<LoansListPage />} />
+          </Route>
+
+          {/* Só admin: cadastros */}
+          <Route element={<RequireRole allow={['admin']} />}>
+            <Route path="/chaves/novo" element={<KeyDetailsPage />} />
+            <Route path="/chaves/:id" element={<KeyDetailsPage />} />
+            <Route path="/usuarios" element={<UsersListPage />} />
+            <Route path="/usuarios/novo" element={<UserFormPage />} />
+            <Route path="/usuarios/:id" element={<UserFormPage />} />
+          </Route>
         </Route>
       </Route>
 

@@ -55,6 +55,23 @@ export const loanService = {
     };
   },
 
+  /** Empréstimos de quem está logado (`GET /me/emprestimos`), para a tela do usuário comum. */
+  async listMyLoans(filters: Pick<LoanListFilters, 'status' | 'page' | 'pageSize'>): Promise<Paginated<LoanRecord>> {
+    const page = await api<ApiPage<ApiEmprestimo>>('GET', '/me/emprestimos', {
+      query: {
+        pagina: filters.page,
+        por_pagina: filters.pageSize,
+        situacao: filters.status ? STATUS_TO_API[filters.status] : undefined,
+      },
+    });
+    return {
+      items: page.data.map(toLoan),
+      total: page.meta.total,
+      page: page.meta.pagina,
+      pageSize: page.meta.por_pagina,
+    };
+  },
+
   /** Quantos empréstimos estão atrasados agora. */
   async countOverdue(): Promise<number> {
     const page = await api<ApiPage<ApiEmprestimo>>('GET', '/emprestimos', {
@@ -82,7 +99,7 @@ export const loanService = {
     return toLoan(data);
   },
 
-  /** Devolução: a chave volta a ficar disponível e o admin logado é registrado como quem recebeu. 409 se já foi devolvida. */
+  /** Devolução: a chave volta a ficar disponível e quem está logado (admin ou guarda) é registrado como quem recebeu. 409 se já foi devolvida. */
   async returnLoan(id: string): Promise<LoanRecord> {
     const { data } = await api<ApiData<ApiEmprestimo>>('POST', `/emprestimos/${encodeURIComponent(id)}/devolucao`);
     return toLoan(data);
