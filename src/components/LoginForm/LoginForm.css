@@ -90,6 +90,18 @@
   font-size: 0.875rem;
 }
 
+.login__alert--warning {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-line);
+  color: var(--color-warning);
+}
+
+.field__control input:disabled,
+.login__remember input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .field label {
   display: block;
   margin-bottom: 6px;

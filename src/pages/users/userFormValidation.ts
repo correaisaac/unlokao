@@ -1,4 +1,4 @@
-import { MIN_PASSWORD_LENGTH } from '../../auth/passwordRules';
+import { MIN_PASSWORD_LENGTH, isPasswordStrong } from '../../auth/passwordRules';
 import type { UserFormValues, UserRecord } from '../../types/user';
 
 export { MIN_PASSWORD_LENGTH };
@@ -60,9 +60,7 @@ export function validateUserForm(values: UserFormValues, isNew: boolean): UserFo
   if (phone && !PHONE_PATTERN.test(phone)) errors.phone = 'Use o formato (00) 00000-0000, com DDD.';
   if (isNew) {
     if (!values.password) errors.password = 'Defina uma senha de acesso.';
-    else if (values.password.length < MIN_PASSWORD_LENGTH) {
-      errors.password = `Use pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
-    }
+    else if (!isPasswordStrong(values.password)) errors.password = 'A senha ainda não atende aos requisitos abaixo.';
   }
   return errors;
 }

@@ -8,6 +8,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import KeyDetailsPage from './pages/keys/KeyDetailsPage';
 import KeyRegistrationPage from './pages/keys/KeyRegistrationPage';
+import KeyWithdrawalScanPage from './pages/keys/KeyWithdrawalScanPage';
 import KeysListPage from './pages/keys/KeysListPage';
 import UserFormPage from './pages/users/UserFormPage';
 import UsersListPage from './pages/users/UsersListPage';
@@ -21,6 +22,7 @@ export default function App() {
 
       <Route element={<RequireAuth />}>
         <Route path="/registro/:chaveId" element={<KeyRegistrationPage />} />
+        <Route path="/chaves/retirada" element={<KeyWithdrawalScanPage />} />
 
         <Route element={<AppShell />}>
           <Route path="/chaves" element={<KeysListPage />} />

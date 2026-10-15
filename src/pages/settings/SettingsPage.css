@@ -11,24 +11,6 @@
   gap: 12px;
 }
 
-.settings__facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin: 0;
-}
-
-.settings__facts dt {
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-}
-
-.settings__facts dd {
-  margin: 2px 0 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
 .settings__notice {
   margin-bottom: 16px;
 }
@@ -65,8 +47,57 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 560px) {
-  .settings__facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* Abas Perfil / Segurança */
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.settings-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-tab + .settings-tab {
+  margin-left: 20px;
+}
+
+.settings-tab:hover {
+  color: var(--color-ink);
+}
+
+.settings-tab--active {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary-strong);
+}
+
+/* Perfil de acesso: mostrado como leitura dentro do formulário de perfil */
+.profile-role {
+  padding-top: 4px;
+  border-top: 1px solid var(--color-line);
+}
+
+.profile-role__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.profile-role .settings__hint {
+  margin-top: 8px;
+  margin-bottom: 0;
 }

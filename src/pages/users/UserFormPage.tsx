@@ -5,13 +5,14 @@ import Breadcrumb from '../../components/ui/Breadcrumb';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
+import PasswordChecklist from '../../components/ui/PasswordChecklist';
 import { useUser } from '../../hooks/useUsers';
 import { ApiError, toFormErrors } from '../../services/apiClient';
 import { userService } from '../../services/userService';
 import { USER_TYPE_LABEL, type UserFormValues, type UserRecord, type UserType } from '../../types/user';
+import UserQrPanel from './UserQrPanel';
 import {
   EMPTY_USER_FORM,
-  MIN_PASSWORD_LENGTH,
   USER_API_FIELDS,
   formatPhone,
   toUserFormValues,
@@ -97,7 +98,8 @@ function UserForm({ user }: { user: UserRecord | null }) {
         </div>
       )}
 
-      <form className="user-form" onSubmit={handleSubmit} noValidate>
+      <form className="details__grid" onSubmit={handleSubmit} noValidate>
+        <div className="details__main">
         <section className="panel">
           <h2>Dados do Usuário</h2>
           <div className="form-grid">
@@ -171,9 +173,10 @@ function UserForm({ user }: { user: UserRecord | null }) {
                   value={values.password}
                   onChange={handleChange}
                   error={errors.password}
-                  hint={`Mínimo de ${MIN_PASSWORD_LENGTH} caracteres. A pessoa usa esta senha para entrar no sistema.`}
+                  hint="A pessoa usa esta senha para entrar no sistema."
                   required
                 />
+                <PasswordChecklist password={values.password} />
               </div>
             )}
           </div>
@@ -183,6 +186,11 @@ function UserForm({ user }: { user: UserRecord | null }) {
             </p>
           )}
         </section>
+        </div>
+
+        <aside className="details__side">
+          <UserQrPanel user={user} />
+        </aside>
 
         <div className="details__actions details__actions--end">
           <div className="details__actions-main">

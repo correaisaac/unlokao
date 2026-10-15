@@ -1,18 +1,27 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { validateNewPassword, MIN_PASSWORD_LENGTH } from '../../auth/passwordRules';
-import { LockIcon, RefreshIcon } from '../../components/icons';
+import { useSearchParams } from 'react-router-dom';
+import { MIN_PASSWORD_LENGTH, validateNewPassword } from '../../auth/passwordRules';
+import { sessionStore, useSession } from '../../auth/session';
+import { IdCardIcon, LockIcon, MailIcon, PhoneIcon, RefreshIcon, ShieldIcon, UserIcon } from '../../components/icons';
 import { UserTypeBadge } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Alert, Skeleton } from '../../components/ui/Feedback';
 import { TextField } from '../../components/ui/Fields';
+import PasswordChecklist from '../../components/ui/PasswordChecklist';
 import { useAsyncData } from '../../hooks/useAsyncData';
-import { API_URL, ApiError } from '../../services/apiClient';
+import { API_URL, ApiError, toFormErrors } from '../../services/apiClient';
 import { authService, checkServerHealth } from '../../services/authService';
-import type { ApiPerfil } from '../../services/apiTypes';
-import type { UserType } from '../../types/user';
+import type { ApiPerfil, ApiUsuario } from '../../services/apiTypes';
+import { userService } from '../../services/userService';
+import type { UserFormValues, UserType } from '../../types/user';
+import {
+  USER_API_FIELDS,
+  formatPhone,
+  validateUserForm,
+  type UserFormErrors,
+} from '../users/userFormValidation';
 import '../../components/layout/AppShell.css';
 import '../../components/ui/FormPage.css';
-import '../keys/KeyDetailsPage.css';
 import './SettingsPage.css';
 
 const TYPE_FROM_API: Record<ApiPerfil, UserType> = {
@@ -22,6 +31,190 @@ const TYPE_FROM_API: Record<ApiPerfil, UserType> = {
   admin: 'admin',
 };
 
+type SettingsTab = 'perfil' | 'seguranca';
+
+const TABS: { id: SettingsTab; label: string; icon: typeof UserIcon }[] = [
+  { id: 'perfil', label: 'Perfil', icon: UserIcon },
+  { id: 'seguranca', label: 'Segurança', icon: ShieldIcon },
+];
+
+function toFormValues(account: ApiUsuario): UserFormValues {
+  return {
+    name: account.nome,
+    email: account.email,
+    type: TYPE_FROM_API[account.perfil],
+    registration: account.matricula,
+    phone: account.telefone ?? '',
+    password: '',
+  };
+}
+
+const focusFirstInvalid = () =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+
+function ProfileForm({ account }: { account: ApiUsuario }) {
+  const session = useSession();
+  const [values, setValues] = useState<UserFormValues>(() => toFormValues(account));
+  const [errors, setErrors] = useState<UserFormErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setValues((prev) => ({ ...prev, [name]: name === 'phone' ? formatPhone(value) : value }));
+    setSaved(false);
+    setSaveError(null);
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fieldErrors = validateUserForm(values, false);
+    setErrors(fieldErrors);
+    setSaved(false);
+    setSaveError(null);
+    if (Object.keys(fieldErrors).length > 0) {
+      focusFirstInvalid();
+      return;
+    }
+
+    const payload: UserFormValues = {
+      ...values,
+      name: values.name.trim(),
+      email: values.email.trim(),
+      registration: values.registration.trim(),
+      phone: values.phone.trim(),
+    };
+    setSaving(true);
+    try {
+      const updated = await userService.updateUser(session!.user.id, payload);
+      // A sidebar lê o nome e o e-mail da sessão: atualiza na hora, sem precisar relogar.
+      sessionStore.updateUser({ name: updated.name, email: updated.email });
+      setValues(payload);
+      setSaved(true);
+    } catch (error) {
+      const serverErrors = error instanceof ApiError ? toFormErrors(error, USER_API_FIELDS) : {};
+      if (Object.keys(serverErrors).length > 0) {
+        setErrors(serverErrors);
+        focusFirstInvalid();
+      } else {
+        setSaveError('Não foi possível salvar o perfil agora. O que você digitou continua na tela — tente de novo.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="profile-title">
+      <h2 id="profile-title">Dados do perfil</h2>
+
+      {saved && (
+        <div className="settings__notice">
+          <Alert tone="success">Perfil atualizado.</Alert>
+        </div>
+      )}
+      {saveError && (
+        <div className="settings__notice">
+          <Alert tone="error">{saveError}</Alert>
+        </div>
+      )}
+
+      <form className="settings__form" onSubmit={handleSubmit} noValidate>
+        <TextField
+          label="Nome completo"
+          name="name"
+          icon={<UserIcon width={18} height={18} />}
+          autoComplete="name"
+          value={values.name}
+          onChange={handleChange}
+          error={errors.name}
+          required
+        />
+        <TextField
+          label="E-mail"
+          name="email"
+          type="email"
+          icon={<MailIcon width={18} height={18} />}
+          autoComplete="email"
+          value={values.email}
+          onChange={handleChange}
+          error={errors.email}
+          required
+        />
+        <TextField
+          label="Matrícula / Código"
+          name="registration"
+          icon={<IdCardIcon width={18} height={18} />}
+          autoComplete="off"
+          value={values.registration}
+          onChange={handleChange}
+          error={errors.registration}
+          required
+        />
+        <TextField
+          label="Celular / Contato"
+          name="phone"
+          type="tel"
+          icon={<PhoneIcon width={18} height={18} />}
+          autoComplete="tel"
+          placeholder="(00) 00000-0000"
+          value={values.phone}
+          onChange={handleChange}
+          error={errors.phone}
+          optionalHint
+        />
+
+        <div className="profile-role">
+          <span className="profile-role__label">Perfil de acesso</span>
+          <UserTypeBadge type={values.type} />
+          <p className="settings__hint">Só a equipe de TI muda isso, para ninguém perder o próprio acesso por engano.</p>
+        </div>
+
+        <div className="settings__actions">
+          <Button type="submit" loading={saving} loadingLabel="Salvando...">
+            Salvar perfil
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function ProfilePanel() {
+  const { data: account, error, loading, reload } = useAsyncData(() => authService.me(), []);
+
+  if (loading) {
+    return (
+      <section className="panel" aria-busy="true">
+        <p className="sr-only" role="status">
+          Carregando seu perfil…
+        </p>
+        <div className="settings__loading">
+          <Skeleton height={16} />
+          <Skeleton height={16} />
+          <Skeleton height={16} />
+        </div>
+      </section>
+    );
+  }
+
+  if (error !== null || !account) {
+    return (
+      <section className="panel">
+        <div className="settings__inline-error">
+          <Alert tone="error">Não foi possível carregar os dados do seu perfil. Confira a conexão da guarita.</Alert>
+          <Button variant="secondary" size="sm" icon={<RefreshIcon width={16} height={16} />} onClick={reload}>
+            Tentar novamente
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  return <ProfileForm key={account.id} account={account} />;
+}
+
 interface PasswordFormState {
   current: string;
   next: string;
@@ -29,63 +222,6 @@ interface PasswordFormState {
 }
 
 const EMPTY_PASSWORD_FORM: PasswordFormState = { current: '', next: '', confirmation: '' };
-
-function AccountPanel() {
-  const { data: account, error, loading, reload } = useAsyncData(() => authService.me(), []);
-
-  return (
-    <section className="panel" aria-labelledby="account-title">
-      <h2 id="account-title">Minha conta</h2>
-
-      {loading && (
-        <div className="settings__loading" aria-busy="true">
-          <p className="sr-only" role="status">
-            Carregando sua conta…
-          </p>
-          <Skeleton height={16} />
-          <Skeleton height={16} />
-          <Skeleton height={16} />
-        </div>
-      )}
-
-      {!loading && error !== null && (
-        <div className="settings__inline-error">
-          <Alert tone="error">Não foi possível carregar os dados da sua conta. Confira a conexão da guarita.</Alert>
-          <Button variant="secondary" size="sm" icon={<RefreshIcon width={16} height={16} />} onClick={reload}>
-            Tentar novamente
-          </Button>
-        </div>
-      )}
-
-      {!loading && account && (
-        <dl className="settings__facts">
-          <div>
-            <dt>Nome</dt>
-            <dd>{account.nome}</dd>
-          </div>
-          <div>
-            <dt>E-mail</dt>
-            <dd>{account.email}</dd>
-          </div>
-          <div>
-            <dt>Perfil</dt>
-            <dd>
-              <UserTypeBadge type={TYPE_FROM_API[account.perfil]} />
-            </dd>
-          </div>
-          <div>
-            <dt>Matrícula / Código</dt>
-            <dd>{account.matricula}</dd>
-          </div>
-          <div>
-            <dt>Celular / Contato</dt>
-            <dd>{account.telefone || '—'}</dd>
-          </div>
-        </dl>
-      )}
-    </section>
-  );
-}
 
 function PasswordPanel() {
   const [form, setForm] = useState<PasswordFormState>(EMPTY_PASSWORD_FORM);
@@ -99,9 +235,6 @@ function PasswordPanel() {
     setSaved(false);
     setRequestError(null);
   };
-
-  const focusFirstInvalid = () =>
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -180,9 +313,9 @@ function PasswordPanel() {
           value={form.next}
           onChange={handleChange('next')}
           error={errors.next}
-          hint={`Mínimo de ${MIN_PASSWORD_LENGTH} caracteres.`}
           required
         />
+        <PasswordChecklist password={form.next} />
         <TextField
           label="Repetir nova senha"
           name="confirmation"
@@ -244,14 +377,44 @@ function ServerPanel() {
 }
 
 export default function SettingsPage() {
+  // A aba também vive na URL (?aba=perfil|seguranca): é o que o submenu "Configurações" da
+  // sidebar abre diretamente, e permite voltar para a mesma aba ao recarregar a página.
+  const [params, setParams] = useSearchParams();
+  const tab: SettingsTab = params.get('aba') === 'seguranca' ? 'seguranca' : 'perfil';
+
+  const selectTab = (next: SettingsTab) => {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set('aba', next);
+    setParams(nextParams, { replace: true });
+  };
+
   return (
     <div className="page">
       <h1 className="page__title details__title">Configurações</h1>
 
       <div className="details__grid">
         <div className="details__main">
-          <AccountPanel />
-          <PasswordPanel />
+          <div className="settings-tabs" role="tablist" aria-label="Categorias de configuração">
+            {TABS.map(({ id, label, icon: TabIcon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`settings-tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls="settings-panel"
+                className={`settings-tab${tab === id ? ' settings-tab--active' : ''}`}
+                onClick={() => selectTab(id)}
+              >
+                <TabIcon width={18} height={18} />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
+            {tab === 'perfil' ? <ProfilePanel /> : <PasswordPanel />}
+          </div>
         </div>
         <aside className="details__side">
           <ServerPanel />

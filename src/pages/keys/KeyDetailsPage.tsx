@@ -21,7 +21,6 @@ import {
 } from './keyFormValidation';
 import '../../components/layout/AppShell.css';
 import '../../components/ui/FormPage.css';
-import './KeyDetailsPage.css';
 
 const STATUS_OPTIONS = [
   { value: 'available', label: 'Disponível' },

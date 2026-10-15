@@ -70,6 +70,20 @@ export const sessionStore = {
     emit();
   },
 
+  /** Atualiza os dados do usuário na sessão (ex: depois de editar o perfil), sem mexer no token nem em "Lembrar-me". */
+  updateUser(patch: Partial<SessionUser>) {
+    if (!current) return;
+    current = { ...current, user: { ...current.user, ...patch } };
+    for (const store of stores()) {
+      try {
+        if (store.getItem(STORAGE_KEY)) store.setItem(STORAGE_KEY, JSON.stringify(current));
+      } catch {
+        // armazenamento indisponível
+      }
+    }
+    emit();
+  },
+
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { validateNewPassword } from '../auth/passwordRules';
 import AuthCard from '../components/LoginForm/AuthCard';
 import PasswordField from '../components/LoginForm/PasswordField';
+import PasswordChecklist from '../components/ui/PasswordChecklist';
 import { ApiError } from '../services/apiClient';
 import { authService } from '../services/authService';
 import { CheckIcon } from '../components/icons';
@@ -102,8 +103,8 @@ export default function ResetPasswordPage() {
             setRequestError(null);
           }}
           error={errors.password}
-          hint="Mínimo de 8 caracteres."
         />
+        <PasswordChecklist password={password} />
         <PasswordField
           id="confirmar-senha"
           name="confirmation"

@@ -51,10 +51,6 @@ export interface KeyFormValues {
   status: 'available' | 'unavailable';
 }
 
-export interface QrCodeImage {
-  dataUrl: string;
-}
-
 /** `null` quando a chave está indisponível: não pode ser retirada nem devolvida. */
 export function getKeyAction(status: KeyStatus): KeyAction | null {
   if (status === 'available') return 'withdraw';
