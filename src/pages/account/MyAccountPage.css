@@ -1,41 +1,22 @@
-/* No celular a carteirinha vem primeiro: é o que a pessoa abre para mostrar na guarita. */
-@media (max-width: 980px) {
-  .my-account .details__side {
-    order: -1;
-  }
-}
-
-.id-card__qr {
-  max-width: 280px;
-}
-
-.id-card__who {
+/* "Minha carteirinha": só o QR Code, centralizado na tela. */
+.my-account__center {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 16px;
-  text-align: center;
+  justify-content: center;
+  padding-top: 8px;
 }
 
-.id-card__who span {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
-.my-loans__title {
-  margin: 0;
-  padding: 20px 20px 12px;
-  font-size: 1.0625rem;
+.my-account__center .id-card {
+  width: 100%;
+  max-width: 360px;
 }
 
 .my-loans__alert {
-  padding: 0 20px 12px;
+  padding: 20px 20px 0;
 }
 
 .my-loans__loading {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 8px 20px 20px;
+  padding: 20px;
 }

@@ -89,6 +89,64 @@
   margin-top: 20px;
 }
 
+.reg__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-field);
+}
+
+.reg__person .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 0.875rem;
+}
+
+.reg__person-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reg__person-info strong {
+  font-size: 0.9375rem;
+}
+
+.reg__person-info span {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.reg__person-tag {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.reg__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .reg__warning {
   margin: 0;
   color: var(--color-muted);

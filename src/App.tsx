@@ -5,6 +5,7 @@ import { homePathFor, useAccessLevel } from './auth/roles';
 import { useSession } from './auth/session';
 import AppShell from './components/layout/AppShell';
 import MyAccountPage from './pages/account/MyAccountPage';
+import MyLoansPage from './pages/account/MyLoansPage';
 import LoansListPage from './pages/loans/LoansListPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -41,6 +42,7 @@ export default function App() {
         <Route element={<AppShell />}>
           {/* Todo perfil */}
           <Route path="/minha-conta" element={<MyAccountPage />} />
+          <Route path="/meus-emprestimos" element={<MyLoansPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />
 
           {/* Guarita (admin ou guarda) */}

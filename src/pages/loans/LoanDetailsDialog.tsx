@@ -119,6 +119,12 @@ export default function LoanDetailsDialog({ loanId, onClose }: LoanDetailsDialog
                   {loan.returnedAt ? (
                     <>
                       {formatDateTime(loan.returnedAt)}
+                      {loan.returnedBy && (
+                        <span className="loan-dialog__sub">
+                          Devolvida por {loan.returnedBy.name}
+                          {loan.returnedBy.id !== loan.borrower.id ? ' (não foi quem retirou)' : ''}
+                        </span>
+                      )}
                       {loan.receivedBy && <span className="loan-dialog__sub">Recebida por {loan.receivedBy.name}</span>}
                     </>
                   ) : (

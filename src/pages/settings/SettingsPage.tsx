@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '../../auth/passwordRules';
 import { canOperateDesk, useAccessLevel } from '../../auth/roles';
 import { sessionStore, useSession } from '../../auth/session';
+import IdCardPanel from '../../components/account/IdCardPanel';
 import { IdCardIcon, LockIcon, MailIcon, PhoneIcon, RefreshIcon, ShieldIcon, UserIcon } from '../../components/icons';
 import { UserTypeBadge } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -392,6 +393,7 @@ function ServerPanel() {
 }
 
 export default function SettingsPage() {
+  const session = useSession();
   // O painel do servidor é para quem opera a guarita; para o usuário comum seria só ruído técnico.
   const showServer = canOperateDesk(useAccessLevel());
   // A aba também vive na URL (?aba=perfil|seguranca): é o que o submenu "Configurações" da
@@ -433,9 +435,11 @@ export default function SettingsPage() {
             {tab === 'perfil' ? <ProfilePanel /> : <PasswordPanel />}
           </div>
         </div>
-        {showServer && (
+        {(tab === 'perfil' || showServer) && (
           <aside className="details__side">
-            <ServerPanel />
+            {/* O QR Code vale para qualquer perfil: também o guarda e o admin podem retirar uma chave. */}
+            {tab === 'perfil' && session && <IdCardPanel userId={session.user.id} />}
+            {showServer && <ServerPanel />}
           </aside>
         )}
       </div>

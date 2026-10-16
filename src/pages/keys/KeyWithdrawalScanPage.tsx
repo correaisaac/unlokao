@@ -82,15 +82,12 @@ export default function KeyWithdrawalScanPage() {
     setChaveLoading(true);
     try {
       const key = await keyService.getKey(id);
-      if (key.status === 'in_use') {
-        // Chave emprestada: o próximo passo é a devolução, que já sabe quem está com ela.
-        navigate(`/registro/${key.id}`);
-        return;
-      }
       if (key.status === 'unavailable') {
         setChaveError(`A chave #${key.code} está marcada como indisponível e não pode ser retirada agora.`);
         return;
       }
+      // Disponível ou emprestada: os dois casos passam pelo QR Code da pessoa, para registrar
+      // exatamente quem está retirando ou quem está devolvendo (podem ser pessoas diferentes).
       setChave(key);
       setStep('usuario');
     } catch (error) {
@@ -176,74 +173,72 @@ export default function KeyWithdrawalScanPage() {
             </li>
           </ol>
 
+          {step === 'usuario' && chave && (
+            <div className="scan-summary">
+              <KeyTag code={chave.code} />
+              <div>
+                <strong>{chave.room}</strong>
+                {chave.block && <span className="scan-summary__hint"> · Bloco {chave.block}</span>}
+              </div>
+            </div>
+          )}
+
+          {/*
+            Uma única câmera para os dois passos: trocar de componente ao mudar de passo faria o
+            navegador encerrar e reabrir o fluxo de vídeo, e em alguns aparelhos a câmera trava
+            (tela escura) nessa troca. Só o que ela lê muda, via `onScan`.
+          */}
+          <QrCameraScanner
+            label={step === 'chave' ? 'Câmera para ler o QR Code da chave' : 'Câmera para ler o QR Code da carteirinha'}
+            paused={step === 'chave' ? chaveLoading : usuarioLoading}
+            onScan={(text) => void (step === 'chave' ? readKey(text) : readUser(text))}
+          />
+
           {step === 'chave' && (
-            <>
-              <QrCameraScanner
-                key="chave"
-                label="Câmera para ler o QR Code da chave"
-                paused={chaveLoading}
-                onScan={(text) => void readKey(text)}
+            <form className="reg__form" onSubmit={submit(readKey, chaveInput)} noValidate>
+              <TextField
+                label="Ou use o leitor USB / cole o código"
+                name="chave"
+                icon={<KeyIcon width={18} height={18} />}
+                placeholder="QR Code da chave"
+                autoComplete="off"
+                value={chaveInput}
+                onChange={(e) => {
+                  setChaveInput(e.target.value);
+                  setChaveError(null);
+                }}
+                hint="Chave disponível segue para a retirada; chave emprestada abre a devolução."
+                error={chaveError ?? undefined}
               />
-              <form className="reg__form" onSubmit={submit(readKey, chaveInput)} noValidate>
-                <TextField
-                  label="Ou use o leitor USB / cole o código"
-                  name="chave"
-                  icon={<KeyIcon width={18} height={18} />}
-                  placeholder="QR Code da chave"
-                  autoComplete="off"
-                  value={chaveInput}
-                  onChange={(e) => {
-                    setChaveInput(e.target.value);
-                    setChaveError(null);
-                  }}
-                  hint="Chave disponível segue para a retirada; chave emprestada abre a devolução."
-                  error={chaveError ?? undefined}
-                />
-                <Button type="submit" fullWidth loading={chaveLoading} loadingLabel="Verificando chave...">
-                  Confirmar leitura
-                </Button>
-              </form>
-            </>
+              <Button type="submit" fullWidth loading={chaveLoading} loadingLabel="Verificando chave...">
+                Confirmar leitura
+              </Button>
+            </form>
           )}
 
           {step === 'usuario' && chave && (
-            <>
-              <div className="scan-summary">
-                <KeyTag code={chave.code} />
-                <div>
-                  <strong>{chave.room}</strong>
-                  {chave.block && <span className="scan-summary__hint"> · Bloco {chave.block}</span>}
-                </div>
-              </div>
-              <QrCameraScanner
-                key="usuario"
-                label="Câmera para ler o QR Code da carteirinha"
-                paused={usuarioLoading}
-                onScan={(text) => void readUser(text)}
+            <form className="reg__form" onSubmit={submit(readUser, usuarioInput)} noValidate>
+              <TextField
+                label="Ou digite a matrícula / use o leitor USB"
+                name="usuario"
+                icon={<IdCardIcon width={18} height={18} />}
+                placeholder="Matrícula ou QR Code da carteirinha"
+                autoComplete="off"
+                value={usuarioInput}
+                onChange={(e) => {
+                  setUsuarioInput(e.target.value);
+                  setUsuarioError(null);
+                }}
+                hint="A pessoa mostra a carteirinha no celular (Minha carteirinha) ou impressa."
+                error={usuarioError ?? undefined}
               />
-              <form className="reg__form" onSubmit={submit(readUser, usuarioInput)} noValidate>
-                <TextField
-                  label="Ou digite a matrícula / use o leitor USB"
-                  name="usuario"
-                  icon={<IdCardIcon width={18} height={18} />}
-                  placeholder="Matrícula ou QR Code da carteirinha"
-                  autoComplete="off"
-                  value={usuarioInput}
-                  onChange={(e) => {
-                    setUsuarioInput(e.target.value);
-                    setUsuarioError(null);
-                  }}
-                  hint="A pessoa mostra a carteirinha no celular (Minha carteirinha) ou impressa."
-                  error={usuarioError ?? undefined}
-                />
-                <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando pessoa...">
-                  Continuar
-                </Button>
-                <button type="button" className="scan-restart" onClick={reset}>
-                  Ler outra chave
-                </button>
-              </form>
-            </>
+              <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando pessoa...">
+                Continuar
+              </Button>
+              <button type="button" className="scan-restart" onClick={reset}>
+                Ler outra chave
+              </button>
+            </form>
           )}
         </div>
 

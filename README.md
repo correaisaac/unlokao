@@ -55,12 +55,17 @@ As regras ficam em `src/auth/roles.ts` (níveis), `src/App.tsx` (rotas por níve
 2. Cada pessoa tem um QR de identificação (QR → `/usuarios/<id>`): em **Minha carteirinha**, no celular, ou o PNG
    que o admin baixa no cadastro do usuário.
 3. Na guarita, o guarda abre o **Leitor de QR Code** (`/chaves/retirada`) e lê com a câmera (ou com um leitor USB):
-   - o QR da chave: se ela está disponível, pede a pessoa; se está emprestada, abre direto a devolução;
-   - o QR da carteirinha (ou digita a matrícula): abre a confirmação com prazo e observação.
+   - o QR da chave, disponível ou emprestada;
+   - o QR da carteirinha (ou digita a matrícula) de quem está retirando ou devolvendo — abre a confirmação,
+     com prazo e observação na retirada.
 4. O guarda confere e confirma. O empréstimo fica registrado com o guarda como quem entregou (ou recebeu).
 
+A pessoa que devolve não precisa ser a mesma que retirou (ex: um colega devolve no lugar dela): o leitor sempre
+pede o QR Code de quem está ali, então os empréstimos mostram exatamente quem retirou e quem devolveu.
+
 Ler a etiqueta da chave com a câmera do próprio celular (fora do sistema) também funciona: o link abre a mesma
-tela de registro, depois do login de um guarda ou admin.
+tela de registro (sem o passo da pessoa), depois do login de um guarda ou admin. Na devolução por esse caminho,
+sem QR Code de quem está devolvendo, a chave volta a ficar disponível do mesmo jeito.
 
 ## Como o frontend usa a API
 

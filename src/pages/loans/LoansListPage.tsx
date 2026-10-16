@@ -226,7 +226,11 @@ export default function LoansListPage() {
                         {loan.returnedAt ? (
                           <>
                             <div>{formatDateTime(loan.returnedAt)}</div>
-                            <div className="cell-sub">devolvida</div>
+                            <div className="cell-sub">
+                              {loan.returnedBy && loan.returnedBy.id !== loan.borrower.id
+                                ? `devolvida por ${loan.returnedBy.name}`
+                                : 'devolvida'}
+                            </div>
                           </>
                         ) : (
                           <>

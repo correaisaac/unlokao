@@ -2,11 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAccessLevel } from '../../auth/roles';
 import { APP_NAME } from '../../config/brand';
-import { AlertIcon, CheckIcon, IdCardIcon, PhoneIcon, QrIcon, UserIcon } from '../../components/icons';
+import { AlertIcon, CheckIcon, QrIcon, RefreshIcon } from '../../components/icons';
 import { Badge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
-import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
-import { SelectField, TextField } from '../../components/ui/Fields';
+import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
+import { TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import { useKey } from '../../hooks/useKeys';
 import { useUser } from '../../hooks/useUsers';
@@ -14,17 +14,11 @@ import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import { userService } from '../../services/userService';
 import { getKeyAction, type KeyAction, type KeyRecord } from '../../types/key';
-import { DEADLINE_HOURS, DEFAULT_DEADLINE_HOURS } from '../../types/loan';
 import type { UserRecord } from '../../types/user';
 import './KeyRegistrationPage.css';
 
 const REDIRECT_DELAY_MS = 4000;
 const MAX_NOTE_LENGTH = 255;
-
-const DEADLINE_OPTIONS = DEADLINE_HOURS.map((hours) => ({
-  value: String(hours),
-  label: hours === 24 ? 'Até amanhã (24 horas)' : `${hours} horas${hours === DEFAULT_DEADLINE_HOURS ? ' (padrão)' : ''}`,
-}));
 const LOOKUP_DELAY_MS = 400;
 
 const COPY: Record<KeyAction, { badge: string; confirm: string; loading: string; done: string; warning: string }> = {
@@ -65,8 +59,12 @@ function submitErrorMessage(error: unknown, action: KeyAction): string {
   return `Não foi possível confirmar a ${action === 'withdraw' ? 'retirada' : 'devolução'}. Nada foi registrado — tente de novo.`;
 }
 
-/** Busca a pessoa pela matrícula digitada, esperando a digitação parar. */
-function useRegistrationLookup(registration: string): Lookup {
+/**
+ * Busca a pessoa pela matrícula identificada na leitura do QR Code (ou digitada no leitor da
+ * guarita, no passo anterior). `retryToken` permite tentar de novo sem precisar de um campo de
+ * texto nesta tela — só o leitor de QR Code alimenta a matrícula aqui.
+ */
+function useRegistrationLookup(registration: string, retryToken: number): Lookup {
   const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
 
   useEffect(() => {
@@ -91,9 +89,47 @@ function useRegistrationLookup(registration: string): Lookup {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [registration]);
+  }, [registration, retryToken]);
 
   return lookup;
+}
+
+/** Linha com a pessoa já identificada (pela leitura do QR Code) — sem campos para editar. */
+function PersonSummary({
+  action,
+  name,
+  registration,
+  phone,
+  loading,
+}: {
+  action: KeyAction;
+  name: string;
+  registration: string;
+  phone: string;
+  loading: boolean;
+}) {
+  return (
+    <div className="reg__person">
+      <Avatar name={name || '?'} />
+      <div className="reg__person-info">
+        {loading ? (
+          <>
+            <Skeleton width={140} height={15} />
+            <Skeleton width={100} height={12} />
+          </>
+        ) : (
+          <>
+            <strong>{name || '—'}</strong>
+            <span>
+              Matrícula {registration}
+              {phone ? ` · ${phone}` : ''}
+            </span>
+          </>
+        )}
+      </div>
+      <span className="reg__person-tag">{action === 'withdraw' ? 'Retirando' : 'Devolvendo'}</span>
+    </div>
+  );
 }
 
 interface RegistrationFormProps {
@@ -107,12 +143,15 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
   const copy = COPY[action];
   const holder = keyRecord.currentHolder;
 
-  const [registration, setRegistration] = useState(action === 'withdraw' ? initialRegistration : '');
-  const [deadlineHours, setDeadlineHours] = useState(String(DEFAULT_DEADLINE_HOURS));
   const [note, setNote] = useState('');
-  const lookup = useRegistrationLookup(action === 'withdraw' ? registration : '');
-  // Na devolução, o celular do responsável vem do cadastro dele.
-  const { data: holderUser } = useUser(action === 'return' ? holder?.id : undefined);
+  const [retryToken, setRetryToken] = useState(0);
+  // A matrícula vem do QR Code da pessoa lido no passo anterior — tanto na retirada quanto na
+  // devolução, já que quem devolve pode ser diferente de quem retirou.
+  const lookup = useRegistrationLookup(initialRegistration, retryToken);
+  const scannedUser = lookup.state === 'found' ? lookup.user : null;
+  // Sem QR Code da pessoa na devolução (ex: etiqueta da chave lida direto, fora do leitor em
+  // 2 passos), cai de volta no responsável atual — o celular dele vem do cadastro.
+  const { data: holderUser } = useUser(action === 'return' && !initialRegistration ? holder?.id : undefined);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -124,12 +163,18 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
     return () => window.clearTimeout(timer);
   }, [done, navigate]);
 
-  const person =
-    action === 'return'
+  const person = scannedUser
+    ? { name: scannedUser.name, phone: scannedUser.phone, registration: scannedUser.registration }
+    : action === 'return'
       ? { name: holder?.name ?? '', phone: holderUser?.phone ?? '', registration: holder?.registration ?? '' }
-      : { name: lookup.state === 'found' ? lookup.user.name : '', phone: lookup.state === 'found' ? lookup.user.phone : '', registration };
+      : { name: '', phone: '', registration: initialRegistration };
 
-  const canSubmit = action === 'return' ? !!keyRecord.openLoanId : lookup.state === 'found';
+  // Devolvendo uma pessoa diferente de quem retirou: vale avisar, não é um erro.
+  const differentFromBorrower =
+    action === 'return' && !!scannedUser && !!holder && scannedUser.registration !== holder.registration;
+
+  const canSubmit =
+    action === 'return' ? !!keyRecord.openLoanId && lookup.state !== 'searching' : lookup.state === 'found';
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -138,11 +183,11 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
     setSubmitting(true);
     try {
       if (action === 'withdraw' && lookup.state === 'found') {
-        await keyService.registerWithdrawal(keyRecord.id, lookup.user.id, { deadlineHours: Number(deadlineHours), note });
+        await keyService.registerWithdrawal(keyRecord.id, lookup.user.id, { note });
         setDone({ holderName: lookup.user.name });
       } else if (action === 'return' && keyRecord.openLoanId) {
-        await keyService.registerReturn(keyRecord.openLoanId);
-        setDone({ holderName: holder?.name ?? '' });
+        await keyService.registerReturn(keyRecord.openLoanId, scannedUser?.id);
+        setDone({ holderName: scannedUser?.name ?? holder?.name ?? '' });
       }
     } catch (error) {
       setSubmitError(submitErrorMessage(error, action));
@@ -175,21 +220,31 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
     );
   }
 
-  const registrationHint =
-    lookup.state === 'searching'
-      ? 'Buscando cadastro…'
-      : lookup.state === 'found'
-        ? `Cadastro encontrado: ${lookup.user.name}.`
-        : action === 'withdraw'
-          ? 'Digite a matrícula ou o código, ou leia o QR Code da carteirinha.'
-          : undefined;
+  // Na retirada sem matrícula (chave lida direto, fora do leitor de 2 passos), não há como saber
+  // quem está pegando a chave: a tela só funciona depois do QR Code da pessoa.
+  if (action === 'withdraw' && !initialRegistration) {
+    return (
+      <div className="reg__body">
+        <div className="reg__identity">
+          <div>
+            <span className="reg__label">CHAVE IDENTIFICADA</span>
+            <KeyTag code={keyRecord.code} size="lg" />
+          </div>
+          <Badge tone="primary">{copy.badge}</Badge>
+        </div>
 
-  const registrationError =
-    lookup.state === 'missing'
-      ? 'Nenhum usuário com essa matrícula. A pessoa precisa ser cadastrada por um administrador antes da retirada.'
-      : lookup.state === 'error'
-        ? 'Não foi possível buscar o cadastro agora. Tente de novo.'
-        : undefined;
+        <EmptyState
+          icon={<AlertIcon />}
+          title="Falta identificar quem vai retirar"
+          description="Leia também o QR Code da carteirinha da pessoa (ou digite a matrícula) no Leitor de QR Code da guarita."
+        >
+          <ButtonLink to="/chaves/retirada" icon={<QrIcon width={18} height={18} />}>
+            Ir para o Leitor de QR Code
+          </ButtonLink>
+        </EmptyState>
+      </div>
+    );
+  }
 
   return (
     <div className="reg__body">
@@ -213,65 +268,49 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
       </dl>
 
       <form className="reg__form" onSubmit={handleSubmit} noValidate>
-        {action === 'withdraw' && initialRegistration && (
-          <Alert tone="info">Matrícula preenchida pela leitura do QR Code da pessoa. Confira antes de confirmar.</Alert>
-        )}
         {submitError && <Alert tone="error">{submitError}</Alert>}
 
-        <TextField
-          label="Matrícula / Código"
-          name="registration"
-          icon={<IdCardIcon width={18} height={18} />}
-          placeholder="Matrícula do aluno ou código do servidor"
-          autoComplete="off"
-          autoFocus={action === 'withdraw'}
-          value={person.registration}
-          onChange={(e) => {
-            setRegistration(e.target.value);
-            setSubmitError(null);
-          }}
-          readOnly={action === 'return'}
-          hint={registrationHint}
-          error={registrationError}
-          required
-        />
-        <TextField
-          label="Nome completo"
-          name="name"
-          icon={<UserIcon width={18} height={18} />}
-          placeholder={action === 'withdraw' ? 'Preenchido ao encontrar a matrícula' : undefined}
-          value={person.name}
-          readOnly
-        />
-        <TextField
-          label="Celular / Contato"
-          name="phone"
-          type="tel"
-          icon={<PhoneIcon width={18} height={18} />}
-          placeholder={action === 'withdraw' ? 'Preenchido ao encontrar a matrícula' : undefined}
-          value={person.phone}
-          readOnly
+        <PersonSummary
+          action={action}
+          name={person.name}
+          registration={person.registration}
+          phone={person.phone}
+          loading={lookup.state === 'searching'}
         />
 
+        {differentFromBorrower && (
+          <Alert tone="info">
+            A chave estava emprestada para <strong>{holder!.name}</strong> (matrícula {holder!.registration}).
+          </Alert>
+        )}
+
+        {lookup.state === 'missing' && (
+          <Alert tone={action === 'withdraw' ? 'error' : 'warning'}>
+            {action === 'withdraw'
+              ? `Nenhum usuário com a matrícula ${initialRegistration}. A pessoa precisa ser cadastrada por um administrador antes da retirada.`
+              : `Nenhum usuário com a matrícula ${initialRegistration}. A devolução pode ser confirmada mesmo assim, mas não vai registrar quem devolveu.`}
+          </Alert>
+        )}
+        {lookup.state === 'error' && (
+          <Alert tone={action === 'withdraw' ? 'error' : 'warning'}>
+            Não foi possível buscar o cadastro agora.{' '}
+            <button type="button" className="reg__retry" onClick={() => setRetryToken((t) => t + 1)}>
+              <RefreshIcon width={14} height={14} /> Tentar de novo
+            </button>
+            {action === 'return' && ' — ou confirme a devolução sem identificar quem devolveu.'}
+          </Alert>
+        )}
+
         {action === 'withdraw' && (
-          <>
-            <SelectField
-              label="Prazo para devolver"
-              name="deadline"
-              options={DEADLINE_OPTIONS}
-              value={deadlineHours}
-              onChange={(e) => setDeadlineHours(e.target.value)}
-            />
-            <TextField
-              label="Observação"
-              name="note"
-              placeholder="Ex: aula de reposição, devolve após o intervalo"
-              maxLength={MAX_NOTE_LENGTH}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              optionalHint
-            />
-          </>
+          <TextField
+            label="Observação"
+            name="note"
+            placeholder="Ex: aula de reposição, devolve após o intervalo"
+            maxLength={MAX_NOTE_LENGTH}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            optionalHint
+          />
         )}
 
         <Button type="submit" fullWidth loading={submitting} loadingLabel={copy.loading} disabled={!canSubmit}>
