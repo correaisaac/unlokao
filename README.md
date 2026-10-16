@@ -1,6 +1,6 @@
 # unlokao
 
-Frontend do UniKey/Unlokao, o sistema de empréstimo das chaves físicas da guarita.
+Frontend do Unlokao, o sistema de empréstimo das chaves físicas da guarita.
 React + TypeScript + Vite, consumindo a API em [`unlokao-api`](../unlokao-api) (Elixir/Phoenix + PostgreSQL).
 
 ## Rodando localmente
