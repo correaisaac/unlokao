@@ -20,6 +20,11 @@ export function useKey(id: string | undefined) {
   return useAsyncData(() => (id ? keyService.getKey(id) : Promise.resolve(null)), [id]);
 }
 
+/** Várias chaves de uma vez (retirada com mais de uma chave). */
+export function useKeys(ids: string[]) {
+  return useAsyncData(() => Promise.all(ids.map((id) => keyService.getKey(id))), [ids.join(',')]);
+}
+
 export function useQrCode(keyId: string | undefined) {
   return useAsyncData(() => (keyId ? qrService.getQrCode(keyId) : Promise.resolve(null)), [keyId]);
 }

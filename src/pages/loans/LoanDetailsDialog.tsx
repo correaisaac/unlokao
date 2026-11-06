@@ -87,7 +87,7 @@ export default function LoanDetailsDialog({ loanId, onClose }: LoanDetailsDialog
                 </dd>
               </div>
               <div>
-                <dt>Responsável</dt>
+                <dt>Quem retirou</dt>
                 <dd>
                   {loan.borrower.name}
                   <span className="loan-dialog__sub">

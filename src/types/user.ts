@@ -8,6 +8,9 @@ export const USER_TYPE_LABEL: Record<UserType, string> = {
   admin: 'Administrador',
 };
 
+/** Perfis que a própria pessoa pode escolher no cadastro; guardas e admins são cadastrados por um admin. */
+export const SIGN_UP_TYPES: UserType[] = ['student', 'professor', 'staff'];
+
 /** Pessoa cadastrada no sistema: quem retira/devolve chaves, o guarda que as entrega e o admin. */
 export interface UserRecord {
   id: string;

@@ -8,7 +8,7 @@ import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
-import { useKey } from '../../hooks/useKeys';
+import { useKey, useKeys } from '../../hooks/useKeys';
 import { useUser } from '../../hooks/useUsers';
 import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
@@ -55,7 +55,11 @@ function formatReadAt(date: Date) {
   return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-function submitErrorMessage(error: unknown, action: KeyAction): string {
+function submitErrorMessage(error: unknown, action: KeyAction, keyCount: number): string {
+  if (error instanceof ApiError && error.status === 409 && keyCount > 1) {
+    const reason = error.detail ?? 'uma das chaves não está mais disponível';
+    return `Nada foi registrado: ${reason}. Volte ao leitor e refaça a retirada sem ela.`;
+  }
   if (error instanceof ApiError && error.status === 409) {
     return 'O status desta chave mudou depois da leitura do QR Code. Leia o código de novo para ver a ação correta.';
   }
@@ -98,14 +102,18 @@ function useRegistrationLookup(registration: string): Lookup {
 
 interface RegistrationFormProps {
   keyRecord: KeyRecord;
+  /** Demais chaves da mesma retirada, lidas antes da pessoa. */
+  extraKeys: KeyRecord[];
   action: KeyAction;
   initialRegistration: string;
 }
 
-function RegistrationForm({ keyRecord, action, initialRegistration }: RegistrationFormProps) {
+function RegistrationForm({ keyRecord, extraKeys, action, initialRegistration }: RegistrationFormProps) {
   const navigate = useNavigate();
   const copy = COPY[action];
   const holder = keyRecord.currentHolder;
+  const keys = action === 'withdraw' ? [keyRecord, ...extraKeys] : [keyRecord];
+  const isMany = keys.length > 1;
 
   const [registration, setRegistration] = useState(action === 'withdraw' ? initialRegistration : '');
   const [deadlineHours, setDeadlineHours] = useState(String(DEFAULT_DEADLINE_HOURS));
@@ -138,14 +146,15 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
     setSubmitting(true);
     try {
       if (action === 'withdraw' && lookup.state === 'found') {
-        await keyService.registerWithdrawal(keyRecord.id, lookup.user.id, { deadlineHours: Number(deadlineHours), note });
+        const keyIds = keys.map((key) => key.id);
+        await keyService.registerWithdrawal(keyIds, lookup.user.id, { deadlineHours: Number(deadlineHours), note });
         setDone({ holderName: lookup.user.name });
       } else if (action === 'return' && keyRecord.openLoanId) {
         await keyService.registerReturn(keyRecord.openLoanId);
         setDone({ holderName: holder?.name ?? '' });
       }
     } catch (error) {
-      setSubmitError(submitErrorMessage(error, action));
+      setSubmitError(submitErrorMessage(error, action, keys.length));
     } finally {
       setSubmitting(false);
     }
@@ -154,15 +163,17 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
   if (done) {
     return (
       <div className="reg__body reg__done" role="status">
-        <KeyTag code={keyRecord.code} size="lg" swing />
+        {!isMany && <KeyTag code={keyRecord.code} size="lg" swing />}
         <span className="reg__done-icon">
           <CheckIcon width={24} height={24} />
         </span>
         <h2>{copy.done}</h2>
         <p>
-          {action === 'withdraw'
-            ? `A chave #${keyRecord.code} está com ${done.holderName}.`
-            : `A chave #${keyRecord.code} voltou a ficar disponível.`}
+          {isMany
+            ? `As chaves ${keys.map((key) => `#${key.code}`).join(', ')} estão com ${done.holderName}.`
+            : action === 'withdraw'
+              ? `A chave #${keyRecord.code} está com ${done.holderName}.`
+              : `A chave #${keyRecord.code} voltou a ficar disponível.`}
         </p>
         <p className="reg__done-hint">Voltando para a listagem em instantes.</p>
         <ButtonLink to="/chaves/retirada" icon={<QrIcon width={18} height={18} />}>
@@ -186,7 +197,7 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
 
   const registrationError =
     lookup.state === 'missing'
-      ? 'Nenhum usuário com essa matrícula. A pessoa precisa ser cadastrada por um administrador antes da retirada.'
+      ? 'Nenhum usuário com essa matrícula. A pessoa precisa criar a conta (em “Criar conta”, no login) ou ser cadastrada por um administrador.'
       : lookup.state === 'error'
         ? 'Não foi possível buscar o cadastro agora. Tente de novo.'
         : undefined;
@@ -195,22 +206,36 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
     <div className="reg__body">
       <div className="reg__identity">
         <div>
-          <span className="reg__label">CHAVE IDENTIFICADA</span>
-          <KeyTag code={keyRecord.code} size="lg" />
+          <span className="reg__label">{isMany ? `${keys.length} CHAVES IDENTIFICADAS` : 'CHAVE IDENTIFICADA'}</span>
+          {!isMany && <KeyTag code={keyRecord.code} size="lg" />}
         </div>
         <Badge tone={action === 'withdraw' ? 'primary' : 'warning'}>{copy.badge}</Badge>
       </div>
 
-      <dl className="reg__facts">
-        <div>
-          <dt>Local</dt>
-          <dd>{keyRecord.room}</dd>
-        </div>
-        <div>
-          <dt>Bloco</dt>
-          <dd>{keyRecord.block || '—'}</dd>
-        </div>
-      </dl>
+      {isMany ? (
+        <ul className="reg__keys">
+          {keys.map((key) => (
+            <li key={key.id}>
+              <KeyTag code={key.code} />
+              <span className="reg__keys-room">
+                {key.room}
+                {key.block && <small> · Bloco {key.block}</small>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <dl className="reg__facts">
+          <div>
+            <dt>Local</dt>
+            <dd>{keyRecord.room}</dd>
+          </div>
+          <div>
+            <dt>Bloco</dt>
+            <dd>{keyRecord.block || '—'}</dd>
+          </div>
+        </dl>
+      )}
 
       <form className="reg__form" onSubmit={handleSubmit} noValidate>
         {action === 'withdraw' && initialRegistration && (
@@ -275,9 +300,13 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
         )}
 
         <Button type="submit" fullWidth loading={submitting} loadingLabel={copy.loading} disabled={!canSubmit}>
-          {copy.confirm}
+          {isMany ? `${copy.confirm} de ${keys.length} chaves` : copy.confirm}
         </Button>
-        <p className="reg__warning">{copy.warning}</p>
+        <p className="reg__warning">
+          {isMany
+            ? `Ao confirmar, a pessoa identificada acima se torna responsável pelas ${keys.length} chaves até a devolução de cada uma.`
+            : copy.warning}
+        </p>
       </form>
     </div>
   );
@@ -286,7 +315,12 @@ function RegistrationForm({ keyRecord, action, initialRegistration }: Registrati
 export default function KeyRegistrationPage() {
   const { chaveId } = useParams();
   const [params] = useSearchParams();
-  const { data: keyRecord, error, loading, reload } = useKey(chaveId);
+  const { data: keyRecord, error: keyError, loading: keyLoading, reload } = useKey(chaveId);
+  // Retirada com várias chaves: `chaveId` é a primeira e `?chaves=` traz as demais.
+  const extraIds = (params.get('chaves') ?? '').split(',').filter((id) => id && id !== chaveId);
+  const extras = useKeys(extraIds);
+  const loading = keyLoading || extras.loading;
+  const error = keyError ?? extras.error;
   // Momento da leitura do QR Code: fixado quando a tela abre.
   const [readAt] = useState(() => new Date());
 
@@ -335,7 +369,16 @@ export default function KeyRegistrationPage() {
                 : 'Os dados da chave não chegaram do servidor. Confira a conexão da guarita e tente de novo.'
             }
           >
-            {!notFound && <Button onClick={reload}>Tentar novamente</Button>}
+            {!notFound && (
+              <Button
+                onClick={() => {
+                  reload();
+                  extras.reload();
+                }}
+              >
+                Tentar novamente
+              </Button>
+            )}
             <Link className="btn btn--secondary" to="/chaves">
               Ir para a listagem
             </Link>
@@ -364,6 +407,7 @@ export default function KeyRegistrationPage() {
           <RegistrationForm
             key={keyRecord.id}
             keyRecord={keyRecord}
+            extraKeys={extras.data ?? []}
             action={action}
             initialRegistration={initialRegistration}
           />

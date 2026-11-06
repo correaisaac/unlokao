@@ -85,18 +85,21 @@ export const loanService = {
     return toLoan(data);
   },
 
-  /** Retirada. Sem `options`, a API usa o prazo padrão de 4 horas. 409 quando a chave não está disponível. */
-  async withdraw(keyId: string, userId: string, options?: WithdrawalOptions): Promise<LoanRecord> {
+  /**
+   * Retirada de uma ou mais chaves para a mesma pessoa. É tudo ou nada: 409 quando alguma não está disponível.
+   * Sem `options`, a API usa o prazo padrão de 4 horas.
+   */
+  async withdraw(keyIds: string[], userId: string, options?: WithdrawalOptions): Promise<LoanRecord[]> {
     const note = options?.note.trim();
-    const { data } = await api<ApiData<ApiEmprestimo>>('POST', '/emprestimos', {
+    const { data } = await api<ApiData<ApiEmprestimo[]>>('POST', '/emprestimos/lote', {
       body: {
-        chave_id: keyId,
+        chave_ids: keyIds,
         usuario_id: userId,
         prazo: options ? new Date(Date.now() + options.deadlineHours * 3_600_000).toISOString() : undefined,
         observacao: note || undefined,
       },
     });
-    return toLoan(data);
+    return data.map(toLoan);
   },
 
   /** Devolução: a chave volta a ficar disponível e quem está logado (admin ou guarda) é registrado como quem recebeu. 409 se já foi devolvida. */

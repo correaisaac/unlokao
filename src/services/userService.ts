@@ -87,6 +87,21 @@ export const userService = {
     return toUser(data);
   },
 
+  /** Cadastro feito pela própria pessoa, sem login. 409 quando a matrícula ou o e-mail já existem. */
+  async signUp(values: UserFormValues): Promise<void> {
+    await api('POST', '/cadastro', {
+      auth: false,
+      body: {
+        nome: values.name,
+        email: values.email,
+        matricula: values.registration,
+        perfil: TYPE_TO_API[values.type],
+        telefone: values.phone || undefined,
+        senha: values.password,
+      },
+    });
+  },
+
   async updateUser(id: string, values: UserFormValues): Promise<UserRecord> {
     const { data } = await api<ApiData<ApiUsuario>>('PATCH', `/usuarios/${encodeURIComponent(id)}`, {
       body: {

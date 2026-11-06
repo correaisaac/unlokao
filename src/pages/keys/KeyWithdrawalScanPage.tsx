@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../../config/brand';
-import { IdCardIcon, KeyIcon, QrIcon } from '../../components/icons';
+import { IdCardIcon, KeyIcon, QrIcon, XIcon } from '../../components/icons';
 import Button from '../../components/ui/Button';
 import { TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
@@ -10,6 +10,7 @@ import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import { userService } from '../../services/userService';
 import type { KeyRecord } from '../../types/key';
+import { MAX_KEYS_PER_WITHDRAWAL } from '../../types/loan';
 import './KeyRegistrationPage.css';
 import './KeyWithdrawalScanPage.css';
 
@@ -36,7 +37,7 @@ function isQrOf(raw: string, segment: 'registro' | 'usuarios'): boolean {
 /**
  * Leitor de QR Code da guarita (admin ou guarda).
  *
- * 1. Lê o QR da chave. Disponível → segue para a pessoa; emprestada → abre direto a devolução.
+ * 1. Lê o QR de cada chave. Disponível → entra na lista da retirada; emprestada → abre direto a devolução.
  * 2. Lê o QR da carteirinha (ou digita a matrícula) → abre a confirmação da retirada, com prazo e observação.
  *
  * Funciona com a câmera do aparelho ou com um leitor USB, que "digita" o conteúdo do QR no campo de texto.
@@ -44,7 +45,7 @@ function isQrOf(raw: string, segment: 'registro' | 'usuarios'): boolean {
 export default function KeyWithdrawalScanPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>('chave');
-  const [chave, setChave] = useState<KeyRecord | null>(null);
+  const [chaves, setChaves] = useState<KeyRecord[]>([]);
 
   const [chaveInput, setChaveInput] = useState('');
   const [chaveError, setChaveError] = useState<string | null>(null);
@@ -57,17 +58,31 @@ export default function KeyWithdrawalScanPage() {
   // Câmera e campo de texto podem disparar quase juntos: só uma leitura é conferida por vez.
   const busy = useRef(false);
 
-  const reset = () => {
+  const backToKeys = () => {
     setStep('chave');
-    setChave(null);
-    setChaveInput('');
     setUsuarioInput('');
-    setChaveError(null);
     setUsuarioError(null);
+  };
+
+  const removeKey = (id: string) => {
+    setChaves((current) => current.filter((key) => key.id !== id));
+    setChaveError(null);
+  };
+
+  const openRegistration = (registration: string) => {
+    const [first, ...rest] = chaves;
+    const others = rest.length > 0 ? `&chaves=${rest.map((key) => key.id).join(',')}` : '';
+    navigate(`/registro/${first.id}?matricula=${encodeURIComponent(registration)}${others}`);
   };
 
   const readKey = async (raw: string) => {
     if (busy.current) return;
+    // Com chaves na lista, ler a carteirinha já encerra este passo.
+    if (chaves.length > 0 && isQrOf(raw, 'usuarios')) {
+      setStep('usuario');
+      void readUser(raw);
+      return;
+    }
     const id = extractId(raw, 'registro');
     if (!id) {
       setChaveError(
@@ -77,12 +92,26 @@ export default function KeyWithdrawalScanPage() {
       );
       return;
     }
+    const listed = chaves.find((key) => key.id === id);
+    if (listed) {
+      setChaveInput('');
+      setChaveError(`A chave #${listed.code} já está na lista.`);
+      return;
+    }
+    if (chaves.length >= MAX_KEYS_PER_WITHDRAWAL) {
+      setChaveError(`Dá para retirar até ${MAX_KEYS_PER_WITHDRAWAL} chaves de uma vez. Continue e faça outra retirada depois.`);
+      return;
+    }
     busy.current = true;
     setChaveError(null);
     setChaveLoading(true);
     try {
       const key = await keyService.getKey(id);
       if (key.status === 'in_use') {
+        if (chaves.length > 0) {
+          setChaveError(`A chave #${key.code} está emprestada. Conclua esta retirada antes de registrar a devolução.`);
+          return;
+        }
         // Chave emprestada: o próximo passo é a devolução, que já sabe quem está com ela.
         navigate(`/registro/${key.id}`);
         return;
@@ -91,8 +120,7 @@ export default function KeyWithdrawalScanPage() {
         setChaveError(`A chave #${key.code} está marcada como indisponível e não pode ser retirada agora.`);
         return;
       }
-      setChave(key);
-      setStep('usuario');
+      setChaves((current) => [...current, key]);
     } catch (error) {
       setChaveError(
         error instanceof ApiError && error.status === 404
@@ -107,7 +135,7 @@ export default function KeyWithdrawalScanPage() {
   };
 
   const readUser = async (raw: string) => {
-    if (!chave || busy.current) return;
+    if (chaves.length === 0 || busy.current) return;
     const text = raw.trim();
     if (!text) {
       setUsuarioError('Leia o QR Code da carteirinha ou digite a matrícula.');
@@ -121,7 +149,7 @@ export default function KeyWithdrawalScanPage() {
     const id = extractId(text, 'usuarios');
     if (!id) {
       // Não é QR de carteirinha: trata como matrícula digitada; a confirmação busca a pessoa.
-      navigate(`/registro/${chave.id}?matricula=${encodeURIComponent(text)}`);
+      openRegistration(text);
       return;
     }
 
@@ -130,7 +158,7 @@ export default function KeyWithdrawalScanPage() {
     setUsuarioLoading(true);
     try {
       const user = await userService.getUser(id);
-      navigate(`/registro/${chave.id}?matricula=${encodeURIComponent(user.registration)}`);
+      openRegistration(user.registration);
     } catch (error) {
       setUsuarioError(
         error instanceof ApiError && error.status === 404
@@ -149,6 +177,31 @@ export default function KeyWithdrawalScanPage() {
     void read(value);
   };
 
+  const keyList = (
+    <ul className="reg__keys scan-keys" aria-label="Chaves desta retirada">
+      {chaves.map((key) => (
+        <li key={key.id}>
+          <KeyTag code={key.code} />
+          <span className="reg__keys-room">
+            {key.room}
+            {key.block && <small> · Bloco {key.block}</small>}
+          </span>
+          {step === 'chave' && (
+            <button
+              type="button"
+              className="reg__keys-remove"
+              aria-label={`Tirar a chave #${key.code} da lista`}
+              title="Tirar da lista"
+              onClick={() => removeKey(key.id)}
+            >
+              <XIcon width={16} height={16} />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <main className="reg">
       <section className="tag-card reg__card" aria-labelledby="scan-title">
@@ -160,7 +213,7 @@ export default function KeyWithdrawalScanPage() {
             <h1 id="scan-title">Leitor de QR Code</h1>
             <p>
               {step === 'chave'
-                ? 'Passo 1 de 2 — leia o QR Code da chave'
+                ? 'Passo 1 de 2 — leia o QR Code de cada chave'
                 : 'Passo 2 de 2 — leia o QR Code da carteirinha'}
             </p>
           </div>
@@ -184,6 +237,7 @@ export default function KeyWithdrawalScanPage() {
                 paused={chaveLoading}
                 onScan={(text) => void readKey(text)}
               />
+              {chaves.length > 0 && keyList}
               <form className="reg__form" onSubmit={submit(readKey, chaveInput)} noValidate>
                 <TextField
                   label="Ou use o leitor USB / cole o código"
@@ -196,25 +250,34 @@ export default function KeyWithdrawalScanPage() {
                     setChaveInput(e.target.value);
                     setChaveError(null);
                   }}
-                  hint="Chave disponível segue para a retirada; chave emprestada abre a devolução."
+                  hint={
+                    chaves.length > 0
+                      ? 'Leia as outras chaves ou continue. A carteirinha também leva para o próximo passo.'
+                      : 'Leia uma ou mais chaves disponíveis. Chave emprestada abre a devolução.'
+                  }
                   error={chaveError ?? undefined}
                 />
-                <Button type="submit" fullWidth loading={chaveLoading} loadingLabel="Verificando chave...">
+                <Button
+                  type="submit"
+                  variant={chaves.length > 0 ? 'secondary' : 'primary'}
+                  fullWidth
+                  loading={chaveLoading}
+                  loadingLabel="Verificando chave..."
+                >
                   Confirmar leitura
                 </Button>
+                {chaves.length > 0 && (
+                  <Button fullWidth onClick={() => setStep('usuario')} disabled={chaveLoading}>
+                    Continuar com {chaves.length === 1 ? '1 chave' : `${chaves.length} chaves`}
+                  </Button>
+                )}
               </form>
             </>
           )}
 
-          {step === 'usuario' && chave && (
+          {step === 'usuario' && chaves.length > 0 && (
             <>
-              <div className="scan-summary">
-                <KeyTag code={chave.code} />
-                <div>
-                  <strong>{chave.room}</strong>
-                  {chave.block && <span className="scan-summary__hint"> · Bloco {chave.block}</span>}
-                </div>
-              </div>
+              {keyList}
               <QrCameraScanner
                 key="usuario"
                 label="Câmera para ler o QR Code da carteirinha"
@@ -239,8 +302,8 @@ export default function KeyWithdrawalScanPage() {
                 <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando pessoa...">
                   Continuar
                 </Button>
-                <button type="button" className="scan-restart" onClick={reset}>
-                  Ler outra chave
+                <button type="button" className="scan-restart" onClick={backToKeys}>
+                  Voltar e mudar as chaves
                 </button>
               </form>
             </>

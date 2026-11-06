@@ -13,7 +13,7 @@ import './AppShell.css';
 const NAV_ITEMS: { to: string; label: string; icon: ReactNode; allow: AccessLevel[] }[] = [
   { to: '/chaves/retirada', label: 'Leitor de QR Code', icon: <QrIcon />, allow: ['admin', 'guarda'] },
   { to: '/chaves', label: 'Listagem de Chaves', icon: <ListIcon />, allow: ['admin', 'guarda'] },
-  { to: '/emprestimos', label: 'Empréstimos Ativos', icon: <ClipboardIcon />, allow: ['admin', 'guarda'] },
+  { to: '/emprestimos', label: 'Empréstimos', icon: <ClipboardIcon />, allow: ['admin', 'guarda'] },
   { to: '/usuarios', label: 'Usuários', icon: <UsersIcon />, allow: ['admin'] },
   { to: '/minha-conta', label: 'Minha carteirinha', icon: <IdCardIcon />, allow: ['comum'] },
 ];

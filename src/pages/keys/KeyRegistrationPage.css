@@ -82,6 +82,51 @@
   font-weight: 600;
 }
 
+.reg__keys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reg__keys li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-field);
+}
+
+.reg__keys-room {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.reg__keys-room small {
+  color: var(--color-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.reg__keys-remove {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.reg__keys-remove:hover {
+  color: var(--color-primary);
+}
+
 .reg__form {
   display: flex;
   flex-direction: column;

@@ -33,6 +33,9 @@ export interface LoanListFilters {
 export const DEADLINE_HOURS = [2, 4, 8, 24] as const;
 export const DEFAULT_DEADLINE_HOURS = 4;
 
+/** Limite da API (`POST /emprestimos/lote`). */
+export const MAX_KEYS_PER_WITHDRAWAL = 20;
+
 export interface WithdrawalOptions {
   deadlineHours: number;
   note: string;

@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useAccessLevel } from '../../auth/roles';
-import { AlertIcon, KeyIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
+import { AlertIcon, HistoryIcon, KeyIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
 import { BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
@@ -110,7 +111,17 @@ export default function KeysListPage() {
           )}
         </td>
         <td className="cell-actions">
-          <KeyRowMenu keyRecord={key} />
+          <div className="row-actions">
+            <Link
+              className="icon-btn"
+              to={`/emprestimos?chave=${key.id}`}
+              aria-label={`Ver quem já retirou a chave #${key.code}`}
+              title="Ver histórico"
+            >
+              <HistoryIcon width={18} height={18} />
+            </Link>
+            <KeyRowMenu keyRecord={key} />
+          </div>
         </td>
       </tr>
     ));

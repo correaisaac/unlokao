@@ -9,6 +9,7 @@ import LoansListPage from './pages/loans/LoansListPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import SignUpPage from './pages/SignUpPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import KeyDetailsPage from './pages/keys/KeyDetailsPage';
 import KeyRegistrationPage from './pages/keys/KeyRegistrationPage';
@@ -29,6 +30,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/cadastro" element={<SignUpPage />} />
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
 
       <Route element={<RequireAuth />}>

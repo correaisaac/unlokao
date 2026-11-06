@@ -118,9 +118,9 @@ export const keyService = {
     await api('DELETE', `/chaves/${encodeURIComponent(id)}`);
   },
 
-  /** Retirada: cria o empréstimo (prazo padrão da API: 4 horas). */
-  async registerWithdrawal(keyId: string, userId: string, options?: WithdrawalOptions): Promise<void> {
-    await loanService.withdraw(keyId, userId, options);
+  /** Retirada: cria um empréstimo por chave (prazo padrão da API: 4 horas). */
+  async registerWithdrawal(keyIds: string[], userId: string, options?: WithdrawalOptions): Promise<void> {
+    await loanService.withdraw(keyIds, userId, options);
   },
 
   /** Devolução: encerra o empréstimo aberto e a chave volta a ficar disponível. */

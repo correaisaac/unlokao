@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { accessLevelOf, homePathFor } from '../auth/roles';
 import { sessionStore, useSession, type Session } from '../auth/session';
 import AuthCard from '../components/LoginForm/AuthCard';
@@ -49,6 +49,12 @@ export default function LoginPage() {
         onForgotPassword={() => setView({ name: 'forgot' })}
         onSuccess={() => navigate(target(sessionStore.get()), { replace: true })}
       />
+      <p className="login__signup">
+        Ainda não tem conta?{' '}
+        <Link className="link" to="/cadastro">
+          Criar conta
+        </Link>
+      </p>
     </AuthCard>
   );
 }

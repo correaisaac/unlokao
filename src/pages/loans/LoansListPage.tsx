@@ -22,13 +22,13 @@ const PAGE_SIZE = 8;
 
 /** Valores do parâmetro `situacao` da URL. "todos" mostra o histórico completo. */
 const STATUS_PARAM: Record<string, LoanStatus | ''> = { aberto: 'open', atrasado: 'overdue', devolvido: 'returned', todos: '' };
-const DEFAULT_PARAM = 'aberto';
+const DEFAULT_PARAM = 'todos';
 
 const STATUS_OPTIONS = [
+  { value: 'todos', label: 'Todos' },
   { value: 'aberto', label: 'Em aberto' },
   { value: 'atrasado', label: 'Atrasados' },
   { value: 'devolvido', label: 'Devolvidos' },
-  { value: 'todos', label: 'Todos' },
 ];
 
 function TableSkeleton() {
@@ -189,7 +189,7 @@ export default function LoansListPage() {
               <thead>
                 <tr>
                   <th scope="col">Chave / sala</th>
-                  <th scope="col">Responsável</th>
+                  <th scope="col">Quem retirou</th>
                   <th scope="col">Retirada</th>
                   <th scope="col">Prazo / devolução</th>
                   <th scope="col">Situação</th>
@@ -220,13 +220,15 @@ export default function LoansListPage() {
                       </td>
                       <td className="cell-nowrap">
                         <div>{formatDateTime(loan.withdrawnAt)}</div>
-                        {loan.handedOverBy && <div className="cell-sub">por {loan.handedOverBy.name}</div>}
+                        {loan.handedOverBy && <div className="cell-sub">entregue por {loan.handedOverBy.name}</div>}
                       </td>
                       <td className="cell-nowrap">
                         {loan.returnedAt ? (
                           <>
                             <div>{formatDateTime(loan.returnedAt)}</div>
-                            <div className="cell-sub">devolvida</div>
+                            <div className="cell-sub">
+                              {loan.receivedBy ? `recebida por ${loan.receivedBy.name}` : 'devolvida'}
+                            </div>
                           </>
                         ) : (
                           <>
@@ -289,20 +291,16 @@ export default function LoansListPage() {
         {!loading && !error && data && data.total === 0 && isDefaultView && (
           <EmptyState
             icon={<ClipboardIcon />}
-            title="Nenhuma chave emprestada agora"
-            description="Todas as chaves estão na guarita. A retirada é registrada ao ler o QR Code da chave."
-          >
-            <Button variant="secondary" onClick={() => updateParams({ situacao: 'todos' })}>
-              Ver histórico completo
-            </Button>
-          </EmptyState>
+            title="Nenhuma retirada registrada ainda"
+            description="O histórico aparece aqui assim que a primeira retirada for registrada pelo QR Code da chave."
+          />
         )}
 
         {!loading && !error && data && data.total === 0 && !isDefaultView && (
           <EmptyState
             icon={<SearchXIcon />}
             title="Nenhum empréstimo encontrado"
-            description="Não há empréstimos com esses filtros. Escolha outra situação ou limpe os filtros para voltar aos empréstimos em aberto."
+            description="Não há empréstimos com esses filtros. Escolha outra situação ou limpe os filtros para ver o histórico completo."
           >
             <Button variant="secondary" onClick={() => updateParams({ situacao: null, chave: null, usuario: null })}>
               Limpar filtros

@@ -55,9 +55,11 @@ As regras ficam em `src/auth/roles.ts` (níveis), `src/App.tsx` (rotas por níve
 2. Cada pessoa tem um QR de identificação (QR → `/usuarios/<id>`): em **Minha carteirinha**, no celular, ou o PNG
    que o admin baixa no cadastro do usuário.
 3. Na guarita, o guarda abre o **Leitor de QR Code** (`/chaves/retirada`) e lê com a câmera (ou com um leitor USB):
-   - o QR da chave: se ela está disponível, pede a pessoa; se está emprestada, abre direto a devolução;
-   - o QR da carteirinha (ou digita a matrícula): abre a confirmação com prazo e observação.
-4. O guarda confere e confirma. O empréstimo fica registrado com o guarda como quem entregou (ou recebeu).
+   - o QR de cada chave (até 20): as disponíveis entram na lista da retirada; se a primeira estiver emprestada, abre
+     direto a devolução;
+   - o QR da carteirinha (ou digita a matrícula): abre a confirmação com prazo e observação, iguais para todas as chaves.
+4. O guarda confere e confirma. É tudo ou nada: se uma chave não puder sair, nada é registrado. Cada chave vira um
+   empréstimo, com o guarda como quem entregou (ou recebeu), e é devolvida separadamente.
 
 Ler a etiqueta da chave com a câmera do próprio celular (fora do sistema) também funciona: o link abre a mesma
 tela de registro, depois do login de um guarda ou admin.
@@ -67,18 +69,20 @@ tela de registro, depois do login de um guarda ou admin.
 | Tela | Rota | Endpoints |
 |---|---|---|
 | Login, sair, esqueci a senha | `/login` | `POST /login`, `POST /logout`, `POST /senha/esqueci` |
+| Criar conta | `/cadastro` | `POST /cadastro` (só aluno, professor e servidor), depois `POST /login` |
 | Redefinir senha (link do e-mail) | `/redefinir-senha?token=` | `POST /senha/redefinir` |
 | Listagem de chaves | `/chaves` | `GET /chaves` (busca, status, bloco, paginação) + `GET /emprestimos?situacao=aberto` para o responsável |
 | Cadastro e edição de chave | `/chaves/novo`, `/chaves/:id` | `POST /chaves`, `PATCH /chaves/:id`, `DELETE /chaves/:id` |
 | Leitor de QR Code | `/chaves/retirada` | `GET /chaves/:id`, `GET /usuarios/:id` (câmera com `qr-scanner`, ou leitor USB) |
-| Registro de chave (QR) | `/registro/:chaveId` | `GET /chaves/:id`, `GET /usuarios?busca=` (matrícula), `POST /emprestimos` (com prazo e observação), `POST /emprestimos/:id/devolucao` |
+| Registro de chave (QR) | `/registro/:chaveId` | `GET /chaves/:id`, `GET /usuarios?busca=` (matrícula), `POST /emprestimos/lote` (uma ou mais chaves, com prazo e observação), `POST /emprestimos/:id/devolucao` |
 | Minha carteirinha | `/minha-conta` | `GET /me`, `GET /me/emprestimos` (QR Code gerado no navegador) |
 | Empréstimos | `/emprestimos` | `GET /emprestimos` (situação, chave, usuário), `GET /emprestimos/:id`, `POST /emprestimos/:id/devolucao` |
 | Usuários | `/usuarios`, `/usuarios/novo`, `/usuarios/:id` | `GET/POST /usuarios`, `GET/PATCH/DELETE /usuarios/:id` |
 | Configurações | `/configuracoes` | `GET /me`, `PUT /me/senha`, `GET /health` |
 
-Os filtros da tela de Empréstimos ficam na URL (`?situacao=todos&chave=<id>` ou `&usuario=<id>`): o "Ver histórico" do menu da chave e o atalho
-de empréstimos na lista de usuários abrem a tela já filtrada.
+A tela de Empréstimos abre no histórico completo (`situacao=todos`), do mais recente para o mais antigo. Os filtros ficam
+na URL (`?situacao=aberto`, `?chave=<id>` ou `?usuario=<id>`): o botão de histórico na lista de chaves e o atalho de
+empréstimos na lista de usuários abrem a tela já filtrada.
 
 O código de acesso fica em `src/services/` (um serviço por assunto, todos sobre `apiClient.ts`). A sessão (token) fica em
 `src/auth/session.ts`: `sessionStorage`, ou `localStorage` quando "Lembrar-me" está marcado. Um `401` da API limpa a sessão e
