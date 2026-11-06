@@ -11,6 +11,7 @@ import { useKey } from '../../hooks/useKeys';
 import { ApiError, toFormErrors } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import type { KeyFormValues, KeyRecord } from '../../types/key';
+import KeyAccessPanel from './KeyAccessPanel';
 import KeyQrPanel from './KeyQrPanel';
 import {
   EMPTY_KEY_FORM,
@@ -220,6 +221,8 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
               )}
             </section>
           )}
+
+          {current && <KeyAccessPanel keyRecord={current} />}
         </div>
 
         <aside className="details__side">

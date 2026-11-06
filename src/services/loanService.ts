@@ -10,7 +10,7 @@ const STATUS_TO_API: Record<LoanStatus, string> = {
   returned: 'devolvido',
 };
 
-function toPerson(pessoa: ApiPessoa): Person {
+export function toPerson(pessoa: ApiPessoa): Person {
   return { id: pessoa.id, name: pessoa.nome, email: pessoa.email, registration: pessoa.matricula };
 }
 

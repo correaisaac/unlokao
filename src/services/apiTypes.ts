@@ -10,6 +10,7 @@ export interface ApiChave {
   bloco: string | null;
   descricao: string | null;
   status: ApiChaveStatus;
+  restrita: boolean;
 }
 
 export interface ApiUsuario {
@@ -26,6 +27,13 @@ export interface ApiPessoa {
   nome: string;
   email: string;
   matricula: string;
+}
+
+export interface ApiAutorizacao {
+  id: string;
+  usuario: ApiPessoa;
+  valida_ate: string | null;
+  vigente: boolean;
 }
 
 export interface ApiEmprestimo {

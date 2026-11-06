@@ -1,8 +1,8 @@
 import { useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAccessLevel } from '../../auth/roles';
-import { AlertIcon, HistoryIcon, KeyIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
-import { BlockBadge, StatusBadge } from '../../components/ui/Badge';
+import { AlertIcon, HistoryIcon, KeyIcon, LockIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
+import { Badge, BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
@@ -85,6 +85,13 @@ export default function KeysListPage() {
         <td>
           <div className="cell-title">{key.room}</div>
           {key.description && <div className="cell-sub">{key.description}</div>}
+          {key.restricted && (
+            <div className="cell-below-tag">
+              <Badge tone="warning" icon={<LockIcon width={12} height={12} />}>
+                Restrita
+              </Badge>
+            </div>
+          )}
         </td>
         <td>
           {key.block ? (

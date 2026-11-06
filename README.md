@@ -21,7 +21,8 @@ React + TypeScript + Vite, consumindo a API em [`unlokao-api`](../unlokao-api) (
    npm run build              # checagem de tipos + build de produção
    ```
 
-Entre com o e-mail e a senha do admin criados no `mix setup` e cadastre os guardas e os demais usuários em **Usuários**.
+O `mix setup` também cria dados fictícios para testar: entre com `admin@unlokao.demo` ou `guarda@unlokao.demo`, senha
+`Unlokao@2026`. As demais contas, as chaves e as listas estão no README de `unlokao-api`.
 
 A API só libera CORS para `http://localhost:5173`. Para apontar para outra API, copie `.env.example` para `.env`
 e ajuste `VITE_API_URL` (em produção, inclua a origem do front em `CORS_ORIGINS` da API).
@@ -47,7 +48,8 @@ não precisa mexer no CORS da API.
 | `aluno`, `professor`, `servidor` | Usuário comum | **Minha carteirinha**: o próprio QR Code e os próprios empréstimos |
 
 As regras ficam em `src/auth/roles.ts` (níveis), `src/App.tsx` (rotas por nível, com `RequireRole`) e no menu da
-`AppShell`. A API aplica as mesmas regras (rotas `guarita` e `admin`), o front só evita mostrar o que daria `403`.
+`AppShell`. A API aplica as mesmas regras (rotas `guarita` e `admin`), o front só evita mostrar o que daria `403`. Quem pode retirar cada chave é outra regra:
+veja [Chaves restritas](#chaves-restritas).
 
 ## Fluxo do QR Code
 
@@ -69,6 +71,12 @@ Ler a etiqueta da chave com a câmera do próprio celular (fora do sistema) tamb
 tela de registro (sem o passo da pessoa), depois do login de um guarda ou admin. Na devolução por esse caminho,
 sem QR Code de quem está devolvendo, a chave volta a ficar disponível do mesmo jeito.
 
+## Chaves restritas
+
+Por padrão, qualquer pessoa cadastrada pode retirar uma chave. Em **Editar chave**, o admin pode marcar que só quem está
+na lista retira, e adicionar pessoas já cadastradas, com uma data de validade opcional. Na confirmação da retirada, quem
+não está na lista é avisado e o botão fica bloqueado; a API confere de novo. A devolução não depende da lista.
+
 ## Como o frontend usa a API
 
 | Tela | Rota | Endpoints |
@@ -78,6 +86,7 @@ sem QR Code de quem está devolvendo, a chave volta a ficar disponível do mesmo
 | Redefinir senha (link do e-mail) | `/redefinir-senha?token=` | `POST /senha/redefinir` |
 | Listagem de chaves | `/chaves` | `GET /chaves` (busca, status, bloco, paginação) + `GET /emprestimos?situacao=aberto` para o responsável |
 | Cadastro e edição de chave | `/chaves/novo`, `/chaves/:id` | `POST /chaves`, `PATCH /chaves/:id`, `DELETE /chaves/:id` |
+| Quem pode retirar (edição da chave) | `/chaves/:id` | `PATCH /chaves/:id` (`restrita`), `GET/POST /chaves/:id/autorizacoes`, `DELETE /chaves/:id/autorizacoes/:id` |
 | Leitor de QR Code | `/chaves/retirada` | `GET /chaves/:id`, `GET /usuarios/:id` (câmera com `qr-scanner`, ou leitor USB) |
 | Registro de chave (QR) | `/registro/:chaveId` | `GET /chaves/:id`, `GET /usuarios?busca=` (matrícula), `POST /emprestimos/lote` (uma ou mais chaves, com prazo e observação), `POST /emprestimos/:id/devolucao` |
 | Minha carteirinha | `/minha-conta` | `GET /me`, `GET /me/emprestimos` (QR Code gerado no navegador) |

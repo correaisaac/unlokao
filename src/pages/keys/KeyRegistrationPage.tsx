@@ -8,7 +8,7 @@ import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
-import { useKey, useKeys } from '../../hooks/useKeys';
+import { useBlockedKeys, useKey, useKeys } from '../../hooks/useKeys';
 import { useUser } from '../../hooks/useUsers';
 import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
@@ -50,6 +50,9 @@ function formatReadAt(date: Date) {
 }
 
 function submitErrorMessage(error: unknown, action: KeyAction, keyCount: number): string {
+  if (error instanceof ApiError && error.status === 422 && error.detail) {
+    return `Nada foi registrado: ${error.detail}.`;
+  }
   if (error instanceof ApiError && error.status === 409 && keyCount > 1) {
     const reason = error.detail ?? 'uma das chaves não está mais disponível';
     return `Nada foi registrado: ${reason}. Volte ao leitor e refaça a retirada sem ela.`;
@@ -181,8 +184,13 @@ function RegistrationForm({ keyRecord, extraKeys, action, initialRegistration }:
   const differentFromBorrower =
     action === 'return' && !!scannedUser && !!holder && scannedUser.registration !== holder.registration;
 
+  const access = useBlockedKeys(keys, action === 'withdraw' ? scannedUser?.id : undefined);
+  const blockedKeys = access.data ?? [];
+
   const canSubmit =
-    action === 'return' ? !!keyRecord.openLoanId && lookup.state !== 'searching' : lookup.state === 'found';
+    action === 'return'
+      ? !!keyRecord.openLoanId && lookup.state !== 'searching'
+      : lookup.state === 'found' && !access.loading && blockedKeys.length === 0;
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -306,6 +314,14 @@ function RegistrationForm({ keyRecord, extraKeys, action, initialRegistration }:
         {differentFromBorrower && (
           <Alert tone="info">
             A chave estava emprestada para <strong>{holder!.name}</strong> (matrícula {holder!.registration}).
+          </Alert>
+        )}
+
+        {scannedUser && blockedKeys.length > 0 && (
+          <Alert tone="error">
+            <strong>{scannedUser.name}</strong> não tem autorização para retirar{' '}
+            {blockedKeys.length === 1 ? 'a chave' : 'as chaves'} {blockedKeys.map((key) => `#${key.code}`).join(', ')}.
+            {isMany && ' Volte ao leitor e tire da lista para retirar as outras.'}
           </Alert>
         )}
 
