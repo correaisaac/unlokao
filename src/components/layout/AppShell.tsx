@@ -16,6 +16,7 @@ const NAV_ITEMS: { to: string; label: string; icon: ReactNode; allow: AccessLeve
   { to: '/emprestimos', label: 'Empréstimos', icon: <ClipboardIcon />, allow: ['admin', 'guarda'] },
   { to: '/usuarios', label: 'Usuários', icon: <UsersIcon />, allow: ['admin'] },
   { to: '/minha-conta', label: 'Minha carteirinha', icon: <IdCardIcon />, allow: ['comum'] },
+  { to: '/meus-emprestimos', label: 'Meus empréstimos', icon: <ClipboardIcon />, allow: ['comum'] },
 ];
 
 const COLLAPSE_KEY = 'unlokao.sidebarCollapsed';

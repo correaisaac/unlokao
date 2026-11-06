@@ -34,6 +34,8 @@ export interface ApiEmprestimo {
   chave: Pick<ApiChave, 'id' | 'codigo' | 'espaco' | 'bloco'>;
   entregue_por: ApiPessoa | null;
   recebido_por: ApiPessoa | null;
+  /** Quem devolveu a chave fisicamente, se identificado (pode ser diferente de `usuario`). */
+  devolvido_por: ApiPessoa | null;
   retirada_em: string;
   prazo: string;
   devolvida_em: string | null;

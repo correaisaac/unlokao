@@ -37,8 +37,8 @@ function isQrOf(raw: string, segment: 'registro' | 'usuarios'): boolean {
 /**
  * Leitor de QR Code da guarita (admin ou guarda).
  *
- * 1. Lê o QR de cada chave. Disponível → entra na lista da retirada; emprestada → abre direto a devolução.
- * 2. Lê o QR da carteirinha (ou digita a matrícula) → abre a confirmação da retirada, com prazo e observação.
+ * 1. Lê o QR de cada chave. Disponível → entra na lista da retirada; emprestada (lida primeiro) → segue para a devolução.
+ * 2. Lê o QR da carteirinha (ou digita a matrícula) de quem retira ou devolve → abre a confirmação.
  *
  * Funciona com a câmera do aparelho ou com um leitor USB, que "digita" o conteúdo do QR no campo de texto.
  */
@@ -60,6 +60,8 @@ export default function KeyWithdrawalScanPage() {
 
   const backToKeys = () => {
     setStep('chave');
+    // Chave emprestada (devolução) não fica na lista da retirada.
+    setChaves((current) => current.filter((key) => key.status === 'available'));
     setUsuarioInput('');
     setUsuarioError(null);
   };
@@ -107,13 +109,8 @@ export default function KeyWithdrawalScanPage() {
     setChaveLoading(true);
     try {
       const key = await keyService.getKey(id);
-      if (key.status === 'in_use') {
-        if (chaves.length > 0) {
-          setChaveError(`A chave #${key.code} está emprestada. Conclua esta retirada antes de registrar a devolução.`);
-          return;
-        }
-        // Chave emprestada: o próximo passo é a devolução, que já sabe quem está com ela.
-        navigate(`/registro/${key.id}`);
+      if (key.status === 'in_use' && chaves.length > 0) {
+        setChaveError(`A chave #${key.code} está emprestada. Conclua esta retirada antes de registrar a devolução.`);
         return;
       }
       if (key.status === 'unavailable') {
@@ -121,6 +118,9 @@ export default function KeyWithdrawalScanPage() {
         return;
       }
       setChaves((current) => [...current, key]);
+      // Emprestada: é uma devolução, de uma chave só. Também passa pelo QR Code da pessoa, para
+      // registrar exatamente quem está devolvendo (pode ser diferente de quem retirou).
+      if (key.status === 'in_use') setStep('usuario');
     } catch (error) {
       setChaveError(
         error instanceof ApiError && error.status === 404
@@ -229,84 +229,79 @@ export default function KeyWithdrawalScanPage() {
             </li>
           </ol>
 
+          {chaves.length > 0 && keyList}
+
+          {/*
+            Uma única câmera para os dois passos: trocar de componente ao mudar de passo faria o
+            navegador encerrar e reabrir o fluxo de vídeo, e em alguns aparelhos a câmera trava
+            (tela escura) nessa troca. Só o que ela lê muda, via `onScan`.
+          */}
+          <QrCameraScanner
+            label={step === 'chave' ? 'Câmera para ler o QR Code da chave' : 'Câmera para ler o QR Code da carteirinha'}
+            paused={step === 'chave' ? chaveLoading : usuarioLoading}
+            onScan={(text) => void (step === 'chave' ? readKey(text) : readUser(text))}
+          />
+
           {step === 'chave' && (
-            <>
-              <QrCameraScanner
-                key="chave"
-                label="Câmera para ler o QR Code da chave"
-                paused={chaveLoading}
-                onScan={(text) => void readKey(text)}
+            <form className="reg__form" onSubmit={submit(readKey, chaveInput)} noValidate>
+              <TextField
+                label="Ou use o leitor USB / cole o código"
+                name="chave"
+                icon={<KeyIcon width={18} height={18} />}
+                placeholder="QR Code da chave"
+                autoComplete="off"
+                value={chaveInput}
+                onChange={(e) => {
+                  setChaveInput(e.target.value);
+                  setChaveError(null);
+                }}
+                hint={
+                  chaves.length > 0
+                    ? 'Leia as outras chaves ou continue. A carteirinha também leva para o próximo passo.'
+                    : 'Leia uma ou mais chaves disponíveis. Chave emprestada segue para a devolução.'
+                }
+                error={chaveError ?? undefined}
               />
-              {chaves.length > 0 && keyList}
-              <form className="reg__form" onSubmit={submit(readKey, chaveInput)} noValidate>
-                <TextField
-                  label="Ou use o leitor USB / cole o código"
-                  name="chave"
-                  icon={<KeyIcon width={18} height={18} />}
-                  placeholder="QR Code da chave"
-                  autoComplete="off"
-                  value={chaveInput}
-                  onChange={(e) => {
-                    setChaveInput(e.target.value);
-                    setChaveError(null);
-                  }}
-                  hint={
-                    chaves.length > 0
-                      ? 'Leia as outras chaves ou continue. A carteirinha também leva para o próximo passo.'
-                      : 'Leia uma ou mais chaves disponíveis. Chave emprestada abre a devolução.'
-                  }
-                  error={chaveError ?? undefined}
-                />
-                <Button
-                  type="submit"
-                  variant={chaves.length > 0 ? 'secondary' : 'primary'}
-                  fullWidth
-                  loading={chaveLoading}
-                  loadingLabel="Verificando chave..."
-                >
-                  Confirmar leitura
+              <Button
+                type="submit"
+                variant={chaves.length > 0 ? 'secondary' : 'primary'}
+                fullWidth
+                loading={chaveLoading}
+                loadingLabel="Verificando chave..."
+              >
+                Confirmar leitura
+              </Button>
+              {chaves.length > 0 && (
+                <Button fullWidth onClick={() => setStep('usuario')} disabled={chaveLoading}>
+                  Continuar com {chaves.length === 1 ? '1 chave' : `${chaves.length} chaves`}
                 </Button>
-                {chaves.length > 0 && (
-                  <Button fullWidth onClick={() => setStep('usuario')} disabled={chaveLoading}>
-                    Continuar com {chaves.length === 1 ? '1 chave' : `${chaves.length} chaves`}
-                  </Button>
-                )}
-              </form>
-            </>
+              )}
+            </form>
           )}
 
           {step === 'usuario' && chaves.length > 0 && (
-            <>
-              {keyList}
-              <QrCameraScanner
-                key="usuario"
-                label="Câmera para ler o QR Code da carteirinha"
-                paused={usuarioLoading}
-                onScan={(text) => void readUser(text)}
+            <form className="reg__form" onSubmit={submit(readUser, usuarioInput)} noValidate>
+              <TextField
+                label="Ou digite a matrícula / use o leitor USB"
+                name="usuario"
+                icon={<IdCardIcon width={18} height={18} />}
+                placeholder="Matrícula ou QR Code da carteirinha"
+                autoComplete="off"
+                value={usuarioInput}
+                onChange={(e) => {
+                  setUsuarioInput(e.target.value);
+                  setUsuarioError(null);
+                }}
+                hint="A pessoa mostra a carteirinha no celular (Minha carteirinha) ou impressa."
+                error={usuarioError ?? undefined}
               />
-              <form className="reg__form" onSubmit={submit(readUser, usuarioInput)} noValidate>
-                <TextField
-                  label="Ou digite a matrícula / use o leitor USB"
-                  name="usuario"
-                  icon={<IdCardIcon width={18} height={18} />}
-                  placeholder="Matrícula ou QR Code da carteirinha"
-                  autoComplete="off"
-                  value={usuarioInput}
-                  onChange={(e) => {
-                    setUsuarioInput(e.target.value);
-                    setUsuarioError(null);
-                  }}
-                  hint="A pessoa mostra a carteirinha no celular (Minha carteirinha) ou impressa."
-                  error={usuarioError ?? undefined}
-                />
-                <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando pessoa...">
-                  Continuar
-                </Button>
-                <button type="button" className="scan-restart" onClick={backToKeys}>
-                  Voltar e mudar as chaves
-                </button>
-              </form>
-            </>
+              <Button type="submit" fullWidth loading={usuarioLoading} loadingLabel="Verificando pessoa...">
+                Continuar
+              </Button>
+              <button type="button" className="scan-restart" onClick={backToKeys}>
+                Voltar e mudar as chaves
+              </button>
+            </form>
           )}
         </div>
 

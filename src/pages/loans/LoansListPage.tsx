@@ -227,7 +227,14 @@ export default function LoansListPage() {
                           <>
                             <div>{formatDateTime(loan.returnedAt)}</div>
                             <div className="cell-sub">
-                              {loan.receivedBy ? `recebida por ${loan.receivedBy.name}` : 'devolvida'}
+                              {[
+                                loan.returnedBy && loan.returnedBy.id !== loan.borrower.id
+                                  ? `devolvida por ${loan.returnedBy.name}`
+                                  : 'devolvida',
+                                loan.receivedBy && `recebida por ${loan.receivedBy.name}`,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </div>
                           </>
                         ) : (

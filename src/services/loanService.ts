@@ -27,6 +27,7 @@ export function toLoan(emprestimo: ApiEmprestimo): LoanRecord {
     borrower: toPerson(emprestimo.usuario),
     handedOverBy: emprestimo.entregue_por ? toPerson(emprestimo.entregue_por) : null,
     receivedBy: emprestimo.recebido_por ? toPerson(emprestimo.recebido_por) : null,
+    returnedBy: emprestimo.devolvido_por ? toPerson(emprestimo.devolvido_por) : null,
     withdrawnAt: emprestimo.retirada_em,
     dueAt: emprestimo.prazo,
     returnedAt: emprestimo.devolvida_em,
@@ -87,7 +88,7 @@ export const loanService = {
 
   /**
    * Retirada de uma ou mais chaves para a mesma pessoa. É tudo ou nada: 409 quando alguma não está disponível.
-   * Sem `options`, a API usa o prazo padrão de 4 horas.
+   * O prazo não é escolhido no front: a API aplica o prazo padrão (4 horas).
    */
   async withdraw(keyIds: string[], userId: string, options?: WithdrawalOptions): Promise<LoanRecord[]> {
     const note = options?.note.trim();
@@ -95,16 +96,22 @@ export const loanService = {
       body: {
         chave_ids: keyIds,
         usuario_id: userId,
-        prazo: options ? new Date(Date.now() + options.deadlineHours * 3_600_000).toISOString() : undefined,
         observacao: note || undefined,
       },
     });
     return data.map(toLoan);
   },
 
-  /** Devolução: a chave volta a ficar disponível e quem está logado (admin ou guarda) é registrado como quem recebeu. 409 se já foi devolvida. */
-  async returnLoan(id: string): Promise<LoanRecord> {
-    const { data } = await api<ApiData<ApiEmprestimo>>('POST', `/emprestimos/${encodeURIComponent(id)}/devolucao`);
+  /**
+   * Devolução: a chave volta a ficar disponível e quem está logado (admin ou guarda) é
+   * registrado como quem recebeu. `returnedById` é opcional: quem devolveu a chave fisicamente
+   * (lido pelo QR Code dela, no leitor de 2 passos), pode ser diferente de quem retirou.
+   * 409 se já foi devolvida.
+   */
+  async returnLoan(id: string, returnedById?: string): Promise<LoanRecord> {
+    const { data } = await api<ApiData<ApiEmprestimo>>('POST', `/emprestimos/${encodeURIComponent(id)}/devolucao`, {
+      body: returnedById ? { usuario_id: returnedById } : undefined,
+    });
     return toLoan(data);
   },
 };

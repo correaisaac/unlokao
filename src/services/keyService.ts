@@ -124,7 +124,7 @@ export const keyService = {
   },
 
   /** Devolução: encerra o empréstimo aberto e a chave volta a ficar disponível. */
-  async registerReturn(loanId: string): Promise<void> {
-    await loanService.returnLoan(loanId);
+  async registerReturn(loanId: string, returnedById?: string): Promise<void> {
+    await loanService.returnLoan(loanId, returnedById);
   },
 };
