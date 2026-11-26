@@ -4,12 +4,11 @@ import { useAccessLevel } from '../../auth/roles';
 import { AlertIcon, HistoryIcon, KeyIcon, LockIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
 import { Badge, BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
-import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
+import { Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import Pagination from '../../components/ui/Pagination';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
-import { useFlashNotice } from '../../hooks/useFlashNotice';
 import { useKeyBlocks, useKeyList } from '../../hooks/useKeys';
 import type { KeyListFilters, KeyStatus } from '../../types/key';
 import KeyRowMenu from './KeyRowMenu';
@@ -59,7 +58,6 @@ export default function KeysListPage() {
   const { data, error, loading, reload } = useKeyList(filters);
   const { data: blocks } = useKeyBlocks();
   const blockOptions = (blocks ?? []).map((block) => ({ value: block, label: `Bloco ${block}` }));
-  const [notice] = useFlashNotice();
   // Só o admin cadastra e edita chaves; o guarda consulta a lista e opera o leitor de QR Code.
   const isAdmin = useAccessLevel() === 'admin';
 
@@ -166,12 +164,6 @@ export default function KeysListPage() {
           )}
         </div>
       </header>
-
-      {notice && (
-        <div className="page__notice">
-          <Alert tone="success">{notice}</Alert>
-        </div>
-      )}
 
       <div className="filters" role="group" aria-label="Filtros da listagem">
         <SelectField

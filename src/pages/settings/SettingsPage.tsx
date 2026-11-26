@@ -10,6 +10,7 @@ import Button from '../../components/ui/Button';
 import { Alert, Skeleton } from '../../components/ui/Feedback';
 import { TextField } from '../../components/ui/Fields';
 import PasswordChecklist from '../../components/ui/PasswordChecklist';
+import { useToast } from '../../components/ui/Toast';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { API_URL, ApiError, toFormErrors } from '../../services/apiClient';
 import { authService, checkServerHealth } from '../../services/authService';
@@ -62,13 +63,12 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
   const [values, setValues] = useState<UserFormValues>(() => toFormValues(account));
   const [errors, setErrors] = useState<UserFormErrors>({});
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setValues((prev) => ({ ...prev, [name]: name === 'phone' ? formatPhone(value) : value }));
-    setSaved(false);
     setSaveError(null);
   };
 
@@ -77,7 +77,6 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
     if (!canEdit) return;
     const fieldErrors = validateUserForm(values, false);
     setErrors(fieldErrors);
-    setSaved(false);
     setSaveError(null);
     if (Object.keys(fieldErrors).length > 0) {
       focusFirstInvalid();
@@ -97,7 +96,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
       // A sidebar lê o nome e o e-mail da sessão: atualiza na hora, sem precisar relogar.
       sessionStore.updateUser({ name: updated.name, email: updated.email });
       setValues(payload);
-      setSaved(true);
+      toast.success('Perfil atualizado.');
     } catch (error) {
       const serverErrors = error instanceof ApiError ? toFormErrors(error, USER_API_FIELDS) : {};
       if (Object.keys(serverErrors).length > 0) {
@@ -115,11 +114,6 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
     <section className="panel" aria-labelledby="profile-title">
       <h2 id="profile-title">Dados do perfil</h2>
 
-      {saved && (
-        <div className="settings__notice">
-          <Alert tone="success">Perfil atualizado.</Alert>
-        </div>
-      )}
       {saveError && (
         <div className="settings__notice">
           <Alert tone="error">{saveError}</Alert>
@@ -243,18 +237,16 @@ function PasswordPanel() {
   const [form, setForm] = useState<PasswordFormState>(EMPTY_PASSWORD_FORM);
   const [errors, setErrors] = useState<Partial<Record<keyof PasswordFormState, string>>>({});
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [requestError, setRequestError] = useState<string | null>(null);
 
   const handleChange = (field: keyof PasswordFormState) => (e: ChangeEvent<HTMLInputElement>) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
-    setSaved(false);
     setRequestError(null);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSaved(false);
     setRequestError(null);
 
     const fieldErrors: Partial<Record<keyof PasswordFormState, string>> = {};
@@ -273,7 +265,7 @@ function PasswordPanel() {
     try {
       await authService.changePassword(form.current, form.next);
       setForm(EMPTY_PASSWORD_FORM);
-      setSaved(true);
+      toast.success('Senha alterada. As outras sessões desta conta foram encerradas; esta continua ativa.');
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && error.fieldErrors.senha_atual) {
         setErrors({ current: 'A senha atual não confere. Confira e tente de novo.' });
@@ -295,13 +287,6 @@ function PasswordPanel() {
     <section className="panel" aria-labelledby="password-title">
       <h2 id="password-title">Alterar senha</h2>
 
-      {saved && (
-        <div className="settings__notice">
-          <Alert tone="success">
-            Senha alterada. As outras sessões desta conta foram encerradas; esta continua ativa.
-          </Alert>
-        </div>
-      )}
       {requestError && (
         <div className="settings__notice">
           <Alert tone="error">{requestError}</Alert>

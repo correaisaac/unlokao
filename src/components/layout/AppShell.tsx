@@ -4,7 +4,7 @@ import { useAccessLevel, type AccessLevel } from '../../auth/roles';
 import { APP_NAME } from '../../config/brand';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { authService } from '../../services/authService';
-import { ClipboardIcon, IdCardIcon, KeyIcon, ListIcon, LogoutIcon, MenuIcon, QrIcon, UsersIcon } from '../icons';
+import { ClipboardIcon, IdCardIcon, KeyIcon, ListIcon, LogoutIcon, MenuIcon, QrIcon, ShieldIcon, UsersIcon } from '../icons';
 import { Avatar } from '../ui/Feedback';
 import SidebarSettingsNav from './SidebarSettingsNav';
 import './AppShell.css';
@@ -15,6 +15,7 @@ const NAV_ITEMS: { to: string; label: string; icon: ReactNode; allow: AccessLeve
   { to: '/chaves', label: 'Listagem de Chaves', icon: <ListIcon />, allow: ['admin', 'guarda'] },
   { to: '/emprestimos', label: 'Empréstimos', icon: <ClipboardIcon />, allow: ['admin', 'guarda'] },
   { to: '/usuarios', label: 'Usuários', icon: <UsersIcon />, allow: ['admin'] },
+  { to: '/acessos', label: 'Tipos e grupos', icon: <ShieldIcon />, allow: ['admin'] },
   { to: '/minha-conta', label: 'Minha carteirinha', icon: <IdCardIcon />, allow: ['comum'] },
   { to: '/meus-emprestimos', label: 'Meus empréstimos', icon: <ClipboardIcon />, allow: ['comum'] },
 ];

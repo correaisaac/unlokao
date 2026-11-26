@@ -12,6 +12,7 @@ export const EMPTY_USER_FORM: UserFormValues = {
   registration: '',
   phone: '',
   password: '',
+  categoryId: '',
 };
 
 export function toUserFormValues(user: UserRecord): UserFormValues {
@@ -22,6 +23,7 @@ export function toUserFormValues(user: UserRecord): UserFormValues {
     registration: user.registration,
     phone: user.phone,
     password: '',
+    categoryId: user.categoryId ?? '',
   };
 }
 
@@ -33,6 +35,7 @@ export const USER_API_FIELDS = {
   perfil: 'type',
   telefone: 'phone',
   senha: 'password',
+  tipo_id: 'categoryId',
 } as const;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

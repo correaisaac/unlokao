@@ -21,6 +21,8 @@ export interface UserRecord {
   registration: string;
   /** Formato (00) 00000-0000; vazio quando não informado. */
   phone: string;
+  /** Tipo de usuário criado pelo admin (ex.: "Zelador"); define o acesso às chaves restritas. */
+  categoryId: string | null;
 }
 
 export interface UserListFilters {
@@ -38,4 +40,6 @@ export interface UserFormValues {
   phone: string;
   /** Só no cadastro: a API não troca a senha pela edição do usuário. */
   password: string;
+  /** Tipo de usuário ("" = nenhum). Ausente quando a tela não mexe no tipo (ex.: autocadastro). */
+  categoryId?: string;
 }
