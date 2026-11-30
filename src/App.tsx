@@ -7,6 +7,7 @@ import AppShell from './components/layout/AppShell';
 import AccessListPage from './pages/access/AccessListPage';
 import CategoryFormPage from './pages/access/CategoryFormPage';
 import GroupFormPage from './pages/access/GroupFormPage';
+import MyAccessPage from './pages/account/MyAccessPage';
 import MyAccountPage from './pages/account/MyAccountPage';
 import MyLoansPage from './pages/account/MyLoansPage';
 import LoansListPage from './pages/loans/LoansListPage';
@@ -47,6 +48,7 @@ export default function App() {
         <Route element={<AppShell />}>
           {/* Todo perfil */}
           <Route path="/minha-conta" element={<MyAccountPage />} />
+          <Route path="/minhas-chaves" element={<MyAccessPage />} />
           <Route path="/meus-emprestimos" element={<MyLoansPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />
 

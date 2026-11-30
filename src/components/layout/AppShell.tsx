@@ -17,6 +17,7 @@ const NAV_ITEMS: { to: string; label: string; icon: ReactNode; allow: AccessLeve
   { to: '/usuarios', label: 'Usuários', icon: <UsersIcon />, allow: ['admin'] },
   { to: '/acessos', label: 'Tipos e grupos', icon: <ShieldIcon />, allow: ['admin'] },
   { to: '/minha-conta', label: 'Minha carteirinha', icon: <IdCardIcon />, allow: ['comum'] },
+  { to: '/minhas-chaves', label: 'Minhas chaves', icon: <KeyIcon />, allow: ['comum'] },
   { to: '/meus-emprestimos', label: 'Meus empréstimos', icon: <ClipboardIcon />, allow: ['comum'] },
 ];
 
