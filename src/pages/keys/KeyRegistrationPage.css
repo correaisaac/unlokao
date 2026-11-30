@@ -127,6 +127,32 @@
   color: var(--color-primary);
 }
 
+.reg__keys-item--blocked {
+  border-color: var(--color-danger-line);
+  background: var(--color-danger-bg);
+}
+
+.reg__keys-item--blocked .reg__keys-remove {
+  color: var(--color-danger);
+}
+
+.reg__keys-blocked-tag {
+  display: block;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.reg__alert-text {
+  margin: 0;
+}
+
+.reg__alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .reg__form {
   display: flex;
   flex-direction: column;

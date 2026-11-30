@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAccessLevel } from '../../auth/roles';
 import { APP_NAME } from '../../config/brand';
-import { AlertIcon, CheckIcon, QrIcon, RefreshIcon } from '../../components/icons';
+import { AlertIcon, CheckIcon, QrIcon, RefreshIcon, XIcon } from '../../components/icons';
 import { Badge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
@@ -187,6 +187,19 @@ function RegistrationForm({ keyRecord, extraKeys, action, initialRegistration }:
   const access = useBlockedKeys(keys, action === 'withdraw' ? scannedUser?.id : undefined);
   const blockedKeys = access.data ?? [];
 
+  // Tira uma ou mais chaves da retirada (ex: a pessoa não tem autorização para alguma) sem perder
+  // a pessoa já identificada nem precisar ler de novo as chaves que continuam na lista.
+  const removeKeys = (idsToRemove: string[]) => {
+    const remaining = keys.filter((key) => !idsToRemove.includes(key.id));
+    if (remaining.length === 0) {
+      navigate('/chaves/retirada');
+      return;
+    }
+    const [first, ...rest] = remaining;
+    const others = rest.length > 0 ? `&chaves=${rest.map((key) => key.id).join(',')}` : '';
+    navigate(`/registro/${first.id}?matricula=${encodeURIComponent(initialRegistration)}${others}`, { replace: true });
+  };
+
   const canSubmit =
     action === 'return'
       ? !!keyRecord.openLoanId && lookup.state !== 'searching'
@@ -277,15 +290,28 @@ function RegistrationForm({ keyRecord, extraKeys, action, initialRegistration }:
 
       {isMany ? (
         <ul className="reg__keys">
-          {keys.map((key) => (
-            <li key={key.id}>
-              <KeyTag code={key.code} />
-              <span className="reg__keys-room">
-                {key.room}
-                {key.block && <small> · Bloco {key.block}</small>}
-              </span>
-            </li>
-          ))}
+          {keys.map((key) => {
+            const blocked = blockedKeys.some((blockedKey) => blockedKey.id === key.id);
+            return (
+              <li key={key.id} className={blocked ? 'reg__keys-item--blocked' : undefined}>
+                <KeyTag code={key.code} />
+                <span className="reg__keys-room">
+                  {key.room}
+                  {key.block && <small> · Bloco {key.block}</small>}
+                  {blocked && <small className="reg__keys-blocked-tag">sem autorização</small>}
+                </span>
+                <button
+                  type="button"
+                  className="reg__keys-remove"
+                  aria-label={`Tirar a chave #${key.code} da lista`}
+                  title="Tirar da lista"
+                  onClick={() => removeKeys([key.id])}
+                >
+                  <XIcon width={16} height={16} />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <dl className="reg__facts">
@@ -319,9 +345,27 @@ function RegistrationForm({ keyRecord, extraKeys, action, initialRegistration }:
 
         {scannedUser && blockedKeys.length > 0 && (
           <Alert tone="error">
-            <strong>{scannedUser.name}</strong> não tem autorização para retirar{' '}
-            {blockedKeys.length === 1 ? 'a chave' : 'as chaves'} {blockedKeys.map((key) => `#${key.code}`).join(', ')}.
-            {isMany && ' Volte ao leitor e tire da lista para retirar as outras.'}
+            <p className="reg__alert-text">
+              <strong>{scannedUser.name}</strong> não tem autorização para retirar{' '}
+              {blockedKeys.length === 1 ? 'a chave' : 'as chaves'}{' '}
+              {blockedKeys.map((key) => `#${key.code}`).join(', ')}.
+            </p>
+            <div className="reg__alert-actions">
+              {keys.length > blockedKeys.length && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  icon={<XIcon width={14} height={14} />}
+                  onClick={() => removeKeys(blockedKeys.map((key) => key.id))}
+                >
+                  Remover {blockedKeys.length === 1 ? 'chave bloqueada' : 'chaves bloqueadas'}
+                </Button>
+              )}
+              <ButtonLink to="/chaves/retirada" variant="secondary" className="btn--sm" icon={<QrIcon width={14} height={14} />}>
+                Ler novamente
+              </ButtonLink>
+            </div>
           </Alert>
         )}
 
