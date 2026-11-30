@@ -1,12 +1,16 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertIcon, IdCardIcon, LockIcon, MailIcon, PhoneIcon, RefreshIcon, UserIcon } from '../../components/icons';
+import UserAccessPanel from '../../components/access/UserAccessPanel';
 import Breadcrumb from '../../components/ui/Breadcrumb';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
 import PasswordChecklist from '../../components/ui/PasswordChecklist';
+import { useToast } from '../../components/ui/Toast';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { useUser } from '../../hooks/useUsers';
+import { accessService } from '../../services/accessService';
 import { ApiError, toFormErrors } from '../../services/apiClient';
 import { userService } from '../../services/userService';
 import { USER_TYPE_LABEL, type UserFormValues, type UserRecord, type UserType } from '../../types/user';
@@ -32,9 +36,16 @@ const focusFirstInvalid = () =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
 
 /** Formulário único para cadastrar e editar. `user` é `null` no modo de criação. */
-function UserForm({ user }: { user: UserRecord | null }) {
+function UserForm({ user: initialUser }: { user: UserRecord | null }) {
   const navigate = useNavigate();
+  const toast = useToast();
+  const [user, setUser] = useState(initialUser);
   const isNew = user === null;
+  const categories = useAsyncData(() => accessService.listCategories(), []);
+  const categoryOptions = (categories.data ?? []).map((c) => ({
+    value: c.id,
+    label: c.fullAccess ? `${c.name} (todas as chaves)` : c.name,
+  }));
   const [values, setValues] = useState<UserFormValues>(user ? toUserFormValues(user) : EMPTY_USER_FORM);
   const [errors, setErrors] = useState<UserFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -65,10 +76,17 @@ function UserForm({ user }: { user: UserRecord | null }) {
     };
     setSaving(true);
     try {
-      const saved = user ? await userService.updateUser(user.id, payload) : await userService.createUser(payload);
-      navigate('/usuarios', {
-        state: { notice: `Cadastro de ${saved.name} ${isNew ? 'criado' : 'atualizado'}.` },
-      });
+      if (user) {
+        // Na edição fica na tela: o painel de chaves ao lado reflete o tipo recém-salvo.
+        const saved = await userService.updateUser(user.id, payload);
+        setUser(saved);
+        setValues(toUserFormValues(saved));
+        toast.success(`Alterações de ${saved.name} salvas.`);
+      } else {
+        const saved = await userService.createUser(payload);
+        toast.success(`Cadastro de ${saved.name} criado.`);
+        navigate(`/usuarios/${saved.id}`);
+      }
     } catch (error) {
       const serverErrors = error instanceof ApiError ? toFormErrors(error, USER_API_FIELDS) : {};
       if (Object.keys(serverErrors).length > 0) {
@@ -131,11 +149,12 @@ function UserForm({ user }: { user: UserRecord | null }) {
               />
             </div>
             <SelectField
-              label="Tipo"
+              label="Perfil"
               name="type"
               options={TYPE_OPTIONS}
               value={values.type}
               onChange={handleChange}
+              hint="Define o que a pessoa faz no sistema."
             />
             <TextField
               label="Matrícula / Código"
@@ -148,6 +167,23 @@ function UserForm({ user }: { user: UserRecord | null }) {
               error={errors.registration}
               required
             />
+            <div className="form-grid__full">
+              <SelectField
+                label="Tipo de usuário"
+                name="categoryId"
+                placeholder={categories.loading ? 'Carregando tipos…' : 'Nenhum'}
+                options={categoryOptions}
+                value={values.categoryId ?? ''}
+                onChange={handleChange}
+                disabled={categories.loading}
+                error={errors.categoryId}
+                hint={
+                  categories.error
+                    ? 'Não foi possível carregar os tipos agora.'
+                    : 'Libera chaves restritas pelo tipo (ex.: Zelador, Monitor de laboratório).'
+                }
+              />
+            </div>
             <div className="form-grid__full">
               <TextField
                 label="Celular / Contato"
@@ -180,12 +216,26 @@ function UserForm({ user }: { user: UserRecord | null }) {
               </div>
             )}
           </div>
+          {!isNew && categories.data?.length === 0 && (
+            <p className="panel__note user-form__password-note">
+              Nenhum tipo de usuário criado ainda. Crie em <Link to="/acessos">Tipos e grupos</Link>.
+            </p>
+          )}
           {!isNew && (
             <p className="panel__note user-form__password-note">
               A senha não muda por esta tela. Quem esqueceu a senha usa o link “Esqueci minha senha” do login.
             </p>
           )}
         </section>
+        {user && (
+          <UserAccessPanel
+            userId={user.id}
+            personName={user.name}
+            editable
+            categoryChangePending={(values.categoryId ?? '') !== (user.categoryId ?? '')}
+            key={user.categoryId ?? 'sem-tipo'}
+          />
+        )}
         </div>
 
         <aside className="details__side">

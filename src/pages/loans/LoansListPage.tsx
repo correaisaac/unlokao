@@ -8,6 +8,7 @@ import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedbac
 import { SelectField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import Pagination from '../../components/ui/Pagination';
+import { useToast } from '../../components/ui/Toast';
 import { useLoanList, useOverdueCount } from '../../hooks/useLoans';
 import { ApiError } from '../../services/apiClient';
 import { loanService } from '../../services/loanService';
@@ -70,7 +71,7 @@ export default function LoansListPage() {
   const { data, error, loading, reload } = useLoanList(filters);
   const overdue = useOverdueCount();
 
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [toReturn, setToReturn] = useState<LoanRecord | null>(null);
   const [returning, setReturning] = useState(false);
@@ -103,7 +104,7 @@ export default function LoansListPage() {
     setReturnError(null);
     try {
       await loanService.returnLoan(toReturn.id);
-      setNotice(`Devolução da chave #${toReturn.key.code} registrada.`);
+      toast.success(`Devolução da chave #${toReturn.key.code} registrada.`);
       setToReturn(null);
       reload();
       overdue.reload();
@@ -127,12 +128,6 @@ export default function LoansListPage() {
       <header className="page-head">
         <h1 className="page__title">Gerenciamento de Empréstimos</h1>
       </header>
-
-      {notice && (
-        <div className="page__notice">
-          <Alert tone="success">{notice}</Alert>
-        </div>
-      )}
 
       {overdueCount > 0 && statusParam !== 'atrasado' && (
         <div className="loans-alert">

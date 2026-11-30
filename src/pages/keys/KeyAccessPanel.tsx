@@ -4,9 +4,11 @@ import { Badge } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Alert, Avatar, Skeleton } from '../../components/ui/Feedback';
 import { TextField } from '../../components/ui/Fields';
+import { useToast } from '../../components/ui/Toast';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
 import { useUserList } from '../../hooks/useUsers';
+import { accessService } from '../../services/accessService';
 import { ApiError } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import type { KeyAuthorization, KeyRecord } from '../../types/key';
@@ -23,6 +25,7 @@ function authorizationLabel(authorization: KeyAuthorization): string {
 
 /** Quem pode retirar a chave. As mudanças valem na hora, sem depender de "Salvar Alterações". */
 export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) {
+  const toast = useToast();
   const [restricted, setRestricted] = useState(keyRecord.restricted);
   const [switching, setSwitching] = useState(false);
   const [search, setSearch] = useState('');
@@ -32,6 +35,21 @@ export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) 
   const [error, setError] = useState<string | null>(null);
 
   const list = useAsyncData(() => keyService.listAuthorizations(keyRecord.id), [keyRecord.id]);
+  // Tipos de usuário que também liberam esta chave: acesso total ou um grupo que a contém.
+  const viaCategories = useAsyncData(async () => {
+    const [categories, groups] = await Promise.all([
+      accessService.listCategories(),
+      accessService.listGroups(keyRecord.id),
+    ]);
+    const groupIds = new Set(groups.map((g) => g.id));
+    return categories
+      .filter((c) => c.fullAccess || c.groups.some((g) => groupIds.has(g.id)))
+      .map((c) => ({
+        ...c,
+        via: c.fullAccess ? 'todas as chaves' : `grupo ${c.groups.filter((g) => groupIds.has(g.id)).map((g) => g.name).join(', ')}`,
+      }));
+  }, [keyRecord.id]);
+  const categoriesWithAccess = viaCategories.data ?? [];
   const authorizations = list.data ?? [];
   const results = useUserList({ search, type: '', page: 1, pageSize: SEARCH_LIMIT });
   const listedIds = new Set(authorizations.map((authorization) => authorization.person.id));
@@ -45,6 +63,11 @@ export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) 
     try {
       await keyService.setRestricted(keyRecord.id, next);
       setRestricted(next);
+      toast.success(
+        next
+          ? `Chave #${keyRecord.code} restrita: só quem tem acesso pode retirar.`
+          : `Chave #${keyRecord.code} liberada para qualquer pessoa.`,
+      );
     } catch {
       setError('Não foi possível mudar a regra desta chave agora. Nada foi alterado — tente de novo.');
     } finally {
@@ -57,6 +80,8 @@ export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) 
     setError(null);
     try {
       await keyService.addAuthorization(keyRecord.id, userId, validUntil);
+      const name = results.data?.items.find((u) => u.id === userId)?.name ?? 'A pessoa';
+      toast.success(`${name} agora pode retirar a chave #${keyRecord.code}.`);
       searchField.reset();
       setSearch('');
       setValidUntil('');
@@ -77,6 +102,7 @@ export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) 
     setError(null);
     try {
       await keyService.removeAuthorization(keyRecord.id, authorization.id);
+      toast.success(`${authorization.person.name} saiu da lista da chave #${keyRecord.code}.`);
       list.reload();
     } catch {
       setError(`Não foi possível tirar ${authorization.person.name} da lista agora. Tente de novo.`);
@@ -90,7 +116,12 @@ export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) 
     if (e.key === 'Enter') e.preventDefault();
   };
 
-  const nobodyCanWithdraw = !list.loading && !list.error && !authorizations.some((item) => item.active);
+  const nobodyCanWithdraw =
+    !list.loading &&
+    !list.error &&
+    !viaCategories.loading &&
+    categoriesWithAccess.length === 0 &&
+    !authorizations.some((item) => item.active);
 
   return (
     <section className="panel access">
@@ -113,6 +144,22 @@ export default function KeyAccessPanel({ keyRecord }: { keyRecord: KeyRecord }) 
         <>
           {nobodyCanWithdraw && (
             <Alert tone="warning">Ninguém pode retirar esta chave enquanto não houver uma autorização válida.</Alert>
+          )}
+
+          {categoriesWithAccess.length > 0 && (
+            <div className="access__via">
+              <p className="access__hint">Também podem retirar, pelo tipo de usuário:</p>
+              <ul>
+                {categoriesWithAccess.map((c) => (
+                  <li key={c.id}>
+                    <Badge tone="primary">{c.name}</Badge>
+                    <span className="access__hint">
+                      {c.via} · {c.userCount === 1 ? '1 pessoa' : `${c.userCount} pessoas`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <div className="access__add">

@@ -4,6 +4,9 @@ import RequireRole from './auth/RequireRole';
 import { homePathFor, useAccessLevel } from './auth/roles';
 import { useSession } from './auth/session';
 import AppShell from './components/layout/AppShell';
+import AccessListPage from './pages/access/AccessListPage';
+import CategoryFormPage from './pages/access/CategoryFormPage';
+import GroupFormPage from './pages/access/GroupFormPage';
 import MyAccountPage from './pages/account/MyAccountPage';
 import MyLoansPage from './pages/account/MyLoansPage';
 import LoansListPage from './pages/loans/LoansListPage';
@@ -60,6 +63,11 @@ export default function App() {
             <Route path="/usuarios" element={<UsersListPage />} />
             <Route path="/usuarios/novo" element={<UserFormPage />} />
             <Route path="/usuarios/:id" element={<UserFormPage />} />
+            <Route path="/acessos" element={<AccessListPage />} />
+            <Route path="/acessos/tipos/novo" element={<CategoryFormPage />} />
+            <Route path="/acessos/tipos/:id" element={<CategoryFormPage />} />
+            <Route path="/acessos/grupos/novo" element={<GroupFormPage />} />
+            <Route path="/acessos/grupos/:id" element={<GroupFormPage />} />
           </Route>
         </Route>
       </Route>

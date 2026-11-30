@@ -20,6 +20,7 @@ export interface ApiUsuario {
   matricula: string;
   telefone: string | null;
   perfil: ApiPerfil;
+  tipo_id: string | null;
 }
 
 export interface ApiPessoa {
@@ -49,6 +50,39 @@ export interface ApiEmprestimo {
   devolvida_em: string | null;
   atrasado: boolean;
   observacao: string | null;
+}
+
+export type ApiChaveResumo = Pick<ApiChave, 'id' | 'codigo' | 'espaco' | 'bloco' | 'status' | 'restrita'>;
+
+export interface ApiGrupoChave {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  chaves: ApiChaveResumo[];
+}
+
+export interface ApiTipoUsuario {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  acesso_total: boolean;
+  grupos: { id: string; nome: string }[];
+  total_usuarios: number;
+}
+
+export interface ApiAcessoUsuario {
+  tipo: {
+    id: string;
+    nome: string;
+    acesso_total: boolean;
+    grupos: { id: string; nome: string; chaves: ApiChaveResumo[] }[];
+  } | null;
+  autorizacoes: {
+    id: string;
+    chave: ApiChaveResumo;
+    valida_ate: string | null;
+    vigente: boolean;
+  }[];
 }
 
 export interface ApiData<T> {

@@ -27,7 +27,14 @@ function toUser(usuario: ApiUsuario): UserRecord {
     type: TYPE_FROM_API[usuario.perfil],
     registration: usuario.matricula,
     phone: usuario.telefone ?? '',
+    categoryId: usuario.tipo_id,
   };
+}
+
+/** `undefined` não manda o campo (a tela não mexe no tipo); "" tira o tipo. */
+function categoryToApi(values: UserFormValues): string | null | undefined {
+  if (values.categoryId === undefined) return undefined;
+  return values.categoryId || null;
 }
 
 /** Exclusão bloqueada: a pessoa ainda está com chaves. `keyCodes` lista quais. */
@@ -82,6 +89,7 @@ export const userService = {
         perfil: TYPE_TO_API[values.type],
         telefone: values.phone || undefined,
         senha: values.password,
+        tipo_id: categoryToApi(values),
       },
     });
     return toUser(data);
@@ -110,6 +118,7 @@ export const userService = {
         matricula: values.registration,
         perfil: TYPE_TO_API[values.type],
         telefone: values.phone,
+        tipo_id: categoryToApi(values),
       },
     });
     return toUser(data);

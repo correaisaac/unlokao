@@ -2,6 +2,8 @@ import type { KeyAuthorization, KeyFormValues, KeyListFilters, KeyRecord, KeySta
 import type { WithdrawalOptions } from '../types/loan';
 import { api, type ApiPage } from './apiClient';
 import type { ApiAutorizacao, ApiChave, ApiChaveStatus, ApiData, ApiEmprestimo } from './apiTypes';
+import { canWithdrawKey } from '../types/access';
+import { accessService } from './accessService';
 import { loanService, toPerson } from './loanService';
 
 const STATUS_FROM_API: Record<ApiChaveStatus, KeyStatus> = {
@@ -154,19 +156,14 @@ export const keyService = {
     );
   },
 
-  /** Das `keys`, as restritas que esta pessoa não pode retirar. A API confere de novo na retirada. */
+  /**
+   * Das `keys`, as restritas que esta pessoa não pode retirar — nem pela lista da chave nem pelo
+   * tipo de usuário. A API confere de novo na retirada.
+   */
   async findBlockedKeys(keys: KeyRecord[], userId: string): Promise<KeyRecord[]> {
-    const checks = await Promise.all(
-      keys
-        .filter((key) => key.restricted)
-        .map(async (key) => {
-          const page = await api<ApiPage<ApiAutorizacao>>('GET', `/chaves/${encodeURIComponent(key.id)}/autorizacoes`, {
-            query: { usuario_id: userId, por_pagina: 1 },
-          });
-          return page.data[0]?.vigente ? null : key;
-        }),
-    );
-    return checks.filter((key): key is KeyRecord => key !== null);
+    if (!keys.some((key) => key.restricted)) return [];
+    const access = await accessService.getUserAccess(userId);
+    return keys.filter((key) => !canWithdrawKey(access, key));
   },
 
   /** Retirada: cria um empréstimo por chave (prazo padrão da API: 4 horas). */
