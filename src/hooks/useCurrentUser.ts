@@ -8,6 +8,7 @@ export interface CurrentUser {
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrador',
   servidor: 'Servidor',
+  guarda: 'Guarda',
   professor: 'Professor',
   aluno: 'Aluno',
 };

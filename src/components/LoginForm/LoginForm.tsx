@@ -81,8 +81,8 @@ export default function LoginForm({ onForgotPassword, onSuccess }: LoginFormProp
       clearLoginAttempts(email);
       onSuccess();
     } catch (error) {
-      // Só credenciais erradas (401) entram na contagem; conta certa mas sem permissão, ou o
-      // próprio limite da API por IP (429), são outra coisa e não devem travar o e-mail.
+      // Só credenciais erradas (401) entram na contagem; o próprio limite da API por IP (429)
+      // ou o servidor fora do ar são outra coisa e não devem travar o e-mail.
       if (error instanceof ApiError && error.status === 401) {
         const result = registerFailedLogin(email);
         if (result.lockedUntil) {

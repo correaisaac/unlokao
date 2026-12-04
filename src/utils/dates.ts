@@ -5,6 +5,12 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso)).replace(', ', ' ');
 }
 
+/** "25/09/2026", para datas sem horário (AAAA-MM-DD). */
+export function formatDate(date: string): string {
+  const [year, month, day] = date.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 function formatDuration(minutes: number): string {
   if (minutes < 1) return 'menos de 1 min';
   if (minutes < 60) return `${minutes} min`;

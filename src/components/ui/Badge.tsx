@@ -44,6 +44,7 @@ const USER_TYPE_TONE: Record<UserType, Tone> = {
   student: 'primary',
   professor: 'violet',
   staff: 'neutral',
+  guard: 'warning',
   admin: 'dark',
 };
 

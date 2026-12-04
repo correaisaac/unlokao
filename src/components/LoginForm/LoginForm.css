@@ -212,6 +212,13 @@
   cursor: not-allowed;
 }
 
+.login__signup {
+  margin: 16px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 .login__footer {
   display: flex;
   flex-wrap: wrap;

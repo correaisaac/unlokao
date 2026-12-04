@@ -1,13 +1,14 @@
 import { useState, type ChangeEvent } from 'react';
-import { AlertIcon, KeyIcon, PlusIcon, RefreshIcon, SearchIcon, SearchXIcon, SwapIcon } from '../../components/icons';
-import { BlockBadge, StatusBadge } from '../../components/ui/Badge';
+import { Link } from 'react-router-dom';
+import { useAccessLevel } from '../../auth/roles';
+import { AlertIcon, HistoryIcon, KeyIcon, LockIcon, PlusIcon, QrIcon, RefreshIcon, SearchIcon, SearchXIcon } from '../../components/icons';
+import { Badge, BlockBadge, StatusBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
-import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
+import { Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
 import KeyTag from '../../components/ui/KeyTag';
 import Pagination from '../../components/ui/Pagination';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
-import { useFlashNotice } from '../../hooks/useFlashNotice';
 import { useKeyBlocks, useKeyList } from '../../hooks/useKeys';
 import type { KeyListFilters, KeyStatus } from '../../types/key';
 import KeyRowMenu from './KeyRowMenu';
@@ -57,7 +58,8 @@ export default function KeysListPage() {
   const { data, error, loading, reload } = useKeyList(filters);
   const { data: blocks } = useKeyBlocks();
   const blockOptions = (blocks ?? []).map((block) => ({ value: block, label: `Bloco ${block}` }));
-  const [notice] = useFlashNotice();
+  // Só o admin cadastra e edita chaves; o guarda consulta a lista e opera o leitor de QR Code.
+  const isAdmin = useAccessLevel() === 'admin';
 
   const hasActiveFilters = !!(filters.search || filters.block || filters.status);
 
@@ -81,6 +83,13 @@ export default function KeysListPage() {
         <td>
           <div className="cell-title">{key.room}</div>
           {key.description && <div className="cell-sub">{key.description}</div>}
+          {key.restricted && (
+            <div className="cell-below-tag">
+              <Badge tone="warning" icon={<LockIcon width={12} height={12} />}>
+                Restrita
+              </Badge>
+            </div>
+          )}
         </td>
         <td>
           {key.block ? (
@@ -107,7 +116,17 @@ export default function KeysListPage() {
           )}
         </td>
         <td className="cell-actions">
-          <KeyRowMenu keyRecord={key} />
+          <div className="row-actions">
+            <Link
+              className="icon-btn"
+              to={`/emprestimos?chave=${key.id}`}
+              aria-label={`Ver quem já retirou a chave #${key.code}`}
+              title="Ver histórico"
+            >
+              <HistoryIcon width={18} height={18} />
+            </Link>
+            <KeyRowMenu keyRecord={key} />
+          </div>
         </td>
       </tr>
     ));
@@ -118,7 +137,7 @@ export default function KeysListPage() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1 className="page__title">Gerenciamento de Chaves</h1>
+        <h1 className="page__title">{isAdmin ? 'Gerenciamento de Chaves' : 'Chaves'}</h1>
         <div className="page-head__actions">
           <div className="page-head__search">
             <TextField
@@ -131,20 +150,20 @@ export default function KeysListPage() {
               onChange={search.onChange}
             />
           </div>
-          <ButtonLink to="/chaves/retirada" variant="secondary" icon={<SwapIcon width={18} height={18} />}>
-            Retirada de Chave
+          <ButtonLink
+            to="/chaves/retirada"
+            variant={isAdmin ? 'secondary' : 'primary'}
+            icon={<QrIcon width={18} height={18} />}
+          >
+            Ler QR Code
           </ButtonLink>
-          <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
-            Nova Chave
-          </ButtonLink>
+          {isAdmin && (
+            <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
+              Nova Chave
+            </ButtonLink>
+          )}
         </div>
       </header>
-
-      {notice && (
-        <div className="page__notice">
-          <Alert tone="success">{notice}</Alert>
-        </div>
-      )}
 
       <div className="filters" role="group" aria-label="Filtros da listagem">
         <SelectField
@@ -225,11 +244,17 @@ export default function KeysListPage() {
           <EmptyState
             icon={<KeyIcon />}
             title="Nenhuma chave cadastrada"
-            description="Cadastre a primeira chave para gerar o QR Code que será colado na chave ou na porta da sala."
+            description={
+              isAdmin
+                ? 'Cadastre a primeira chave para gerar o QR Code que será colado na chave ou na porta da sala.'
+                : 'Ainda não há chaves cadastradas. Um administrador precisa cadastrá-las antes dos empréstimos.'
+            }
           >
-            <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
-              Cadastrar primeira chave
-            </ButtonLink>
+            {isAdmin && (
+              <ButtonLink to="/chaves/novo" icon={<PlusIcon width={18} height={18} />}>
+                Cadastrar primeira chave
+              </ButtonLink>
+            )}
           </EmptyState>
         )}
 

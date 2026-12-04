@@ -20,10 +20,22 @@ export interface KeyRecord {
   block: string;
   description: string;
   status: KeyStatus;
+  /** Restrita: só quem está na lista de autorizações pode retirar. */
+  restricted: boolean;
   /** Preenchido quando a chave está emprestada. */
   currentHolder: Person | null;
   /** Empréstimo aberto da chave (usado na devolução). */
   openLoanId: string | null;
+}
+
+/** Uma pessoa na lista de quem pode retirar uma chave restrita. */
+export interface KeyAuthorization {
+  id: string;
+  person: Person;
+  /** Último dia em que vale (AAAA-MM-DD); `null` vale até ser removida. */
+  validUntil: string | null;
+  /** A data de validade ainda não passou. */
+  active: boolean;
 }
 
 /** "" significa "Todos". */

@@ -1,0 +1,27 @@
+/* "Minha carteirinha": só o QR Code, centralizado na tela. */
+.my-account__center {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.my-account__center .id-card {
+  width: 100%;
+  max-width: 360px;
+}
+
+.my-loans__alert {
+  padding: 20px 20px 0;
+}
+
+.my-loans__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.my-account__access {
+  max-width: 640px;
+  margin: 24px auto 0;
+}

@@ -7,6 +7,7 @@ const TYPE_FROM_API: Record<ApiPerfil, UserType> = {
   aluno: 'student',
   professor: 'professor',
   servidor: 'staff',
+  guarda: 'guard',
   admin: 'admin',
 };
 
@@ -14,6 +15,7 @@ const TYPE_TO_API: Record<UserType, ApiPerfil> = {
   student: 'aluno',
   professor: 'professor',
   staff: 'servidor',
+  guard: 'guarda',
   admin: 'admin',
 };
 
@@ -25,7 +27,14 @@ function toUser(usuario: ApiUsuario): UserRecord {
     type: TYPE_FROM_API[usuario.perfil],
     registration: usuario.matricula,
     phone: usuario.telefone ?? '',
+    categoryId: usuario.tipo_id,
   };
+}
+
+/** `undefined` não manda o campo (a tela não mexe no tipo); "" tira o tipo. */
+function categoryToApi(values: UserFormValues): string | null | undefined {
+  if (values.categoryId === undefined) return undefined;
+  return values.categoryId || null;
 }
 
 /** Exclusão bloqueada: a pessoa ainda está com chaves. `keyCodes` lista quais. */
@@ -80,9 +89,25 @@ export const userService = {
         perfil: TYPE_TO_API[values.type],
         telefone: values.phone || undefined,
         senha: values.password,
+        tipo_id: categoryToApi(values),
       },
     });
     return toUser(data);
+  },
+
+  /** Cadastro feito pela própria pessoa, sem login. 409 quando a matrícula ou o e-mail já existem. */
+  async signUp(values: UserFormValues): Promise<void> {
+    await api('POST', '/cadastro', {
+      auth: false,
+      body: {
+        nome: values.name,
+        email: values.email,
+        matricula: values.registration,
+        perfil: TYPE_TO_API[values.type],
+        telefone: values.phone || undefined,
+        senha: values.password,
+      },
+    });
   },
 
   async updateUser(id: string, values: UserFormValues): Promise<UserRecord> {
@@ -93,6 +118,7 @@ export const userService = {
         matricula: values.registration,
         perfil: TYPE_TO_API[values.type],
         telefone: values.phone,
+        tipo_id: categoryToApi(values),
       },
     });
     return toUser(data);

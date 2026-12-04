@@ -1,0 +1,102 @@
+.user-access {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.user-access h2 {
+  margin-bottom: 0;
+}
+
+.user-access h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.user-access__hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.user-access__block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-line);
+}
+
+.user-access__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-access__group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.user-access__add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px auto;
+  gap: 12px;
+  align-items: start;
+}
+
+/* Alinha o botão com os campos (que têm rótulo em cima). */
+.user-access__add-btn {
+  margin-top: 26px;
+}
+
+.user-access__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  list-style: none;
+}
+
+.user-access__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+}
+
+.user-access__list li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.user-access__key {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.user-access__validity {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 640px) {
+  .user-access__add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .user-access__add-btn {
+    margin-top: 0;
+  }
+}

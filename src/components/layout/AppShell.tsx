@@ -1,17 +1,24 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAccessLevel, type AccessLevel } from '../../auth/roles';
 import { APP_NAME } from '../../config/brand';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { authService } from '../../services/authService';
-import { ClipboardIcon, KeyIcon, ListIcon, LogoutIcon, MenuIcon, UsersIcon } from '../icons';
+import { ClipboardIcon, IdCardIcon, KeyIcon, ListIcon, LogoutIcon, MenuIcon, QrIcon, ShieldIcon, UsersIcon } from '../icons';
 import { Avatar } from '../ui/Feedback';
 import SidebarSettingsNav from './SidebarSettingsNav';
 import './AppShell.css';
 
-const NAV_ITEMS: { to: string; label: string; icon: ReactNode }[] = [
-  { to: '/chaves', label: 'Listagem de Chaves', icon: <ListIcon /> },
-  { to: '/emprestimos', label: 'Empréstimos Ativos', icon: <ClipboardIcon /> },
-  { to: '/usuarios', label: 'Usuários', icon: <UsersIcon /> },
+/** `allow`: quais níveis de acesso veem o item (as rotas têm a mesma regra em `App.tsx`). */
+const NAV_ITEMS: { to: string; label: string; icon: ReactNode; allow: AccessLevel[] }[] = [
+  { to: '/chaves/retirada', label: 'Leitor de QR Code', icon: <QrIcon />, allow: ['admin', 'guarda'] },
+  { to: '/chaves', label: 'Listagem de Chaves', icon: <ListIcon />, allow: ['admin', 'guarda'] },
+  { to: '/emprestimos', label: 'Empréstimos', icon: <ClipboardIcon />, allow: ['admin', 'guarda'] },
+  { to: '/usuarios', label: 'Usuários', icon: <UsersIcon />, allow: ['admin'] },
+  { to: '/acessos', label: 'Tipos e grupos', icon: <ShieldIcon />, allow: ['admin'] },
+  { to: '/minha-conta', label: 'Minha carteirinha', icon: <IdCardIcon />, allow: ['comum'] },
+  { to: '/minhas-chaves', label: 'Minhas chaves', icon: <KeyIcon />, allow: ['comum'] },
+  { to: '/meus-emprestimos', label: 'Meus empréstimos', icon: <ClipboardIcon />, allow: ['comum'] },
 ];
 
 const COLLAPSE_KEY = 'unlokao.sidebarCollapsed';
@@ -26,6 +33,7 @@ function readCollapsed(): boolean {
 
 export default function AppShell() {
   const user = useCurrentUser();
+  const level = useAccessLevel();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
@@ -65,7 +73,7 @@ export default function AppShell() {
         </div>
 
         <nav id="sidebar-nav" className="sidebar__nav" aria-label="Navegação principal">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => item.allow.includes(level)).map((item) => (
             <NavLink key={item.to} to={item.to} className="sidebar__link" title={item.label}>
               {item.icon}
               <span className="sidebar__link-label">{item.label}</span>

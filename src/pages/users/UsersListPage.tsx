@@ -14,12 +14,14 @@ import {
 import { UserTypeBadge } from '../../components/ui/Badge';
 import Button, { ButtonLink } from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
-import { Alert, Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
+import { Avatar, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
 import Pagination from '../../components/ui/Pagination';
+import { useToast } from '../../components/ui/Toast';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
-import { useFlashNotice } from '../../hooks/useFlashNotice';
 import { useUserList } from '../../hooks/useUsers';
+import { accessService } from '../../services/accessService';
 import { ApiError } from '../../services/apiClient';
 import { OpenLoanError, userService } from '../../services/userService';
 import { USER_TYPE_LABEL, type UserListFilters, type UserRecord, type UserType } from '../../types/user';
@@ -66,7 +68,10 @@ export default function UsersListPage() {
   const [filters, setFilters] = useState<UserListFilters>(EMPTY_FILTERS);
   const search = useDebouncedSearch((value) => setFilters((f) => ({ ...f, search: value, page: 1 })));
   const { data, error, loading, reload } = useUserList(filters);
-  const [notice, setNotice] = useFlashNotice();
+  const toast = useToast();
+  // Nome do tipo de usuário de cada linha (a API devolve só o id).
+  const categories = useAsyncData(() => accessService.listCategories(), []);
+  const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
 
   const [toDelete, setToDelete] = useState<UserRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -100,7 +105,7 @@ export default function UsersListPage() {
     setDeleteError(null);
     try {
       await userService.deleteUser(toDelete.id);
-      setNotice(`Cadastro de ${toDelete.name} excluído.`);
+      toast.success(`Cadastro de ${toDelete.name} excluído.`);
       setToDelete(null);
       reload();
     } catch (err) {
@@ -142,15 +147,9 @@ export default function UsersListPage() {
         </div>
       </header>
 
-      {notice && (
-        <div className="page__notice">
-          <Alert tone="success">{notice}</Alert>
-        </div>
-      )}
-
       <div className="filters" role="group" aria-label="Filtros da listagem">
         <SelectField
-          label="Tipo"
+          label="Perfil"
           placeholder="Todos"
           options={TYPE_OPTIONS}
           value={filters.type}
@@ -179,7 +178,7 @@ export default function UsersListPage() {
               <thead>
                 <tr>
                   <th scope="col">Usuário</th>
-                  <th scope="col">Tipo</th>
+                  <th scope="col">Perfil / tipo</th>
                   <th scope="col">Matrícula/Código</th>
                   <th scope="col">Celular/Contato</th>
                   <th scope="col" className="cell-actions">
@@ -204,6 +203,9 @@ export default function UsersListPage() {
                       </td>
                       <td>
                         <UserTypeBadge type={user.type} />
+                        {user.categoryId && categoryName.has(user.categoryId) && (
+                          <div className="cell-sub">{categoryName.get(user.categoryId)}</div>
+                        )}
                       </td>
                       <td>{user.registration}</td>
                       <td>

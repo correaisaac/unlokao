@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { AlertIcon, RefreshIcon, TrashIcon } from '../../components/icons';
 import Breadcrumb from '../../components/ui/Breadcrumb';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -7,10 +7,12 @@ import Button, { ButtonLink } from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { SelectField, TextField } from '../../components/ui/Fields';
+import { useToast } from '../../components/ui/Toast';
 import { useKey } from '../../hooks/useKeys';
 import { ApiError, toFormErrors } from '../../services/apiClient';
 import { keyService } from '../../services/keyService';
 import type { KeyFormValues, KeyRecord } from '../../types/key';
+import KeyAccessPanel from './KeyAccessPanel';
 import KeyQrPanel from './KeyQrPanel';
 import {
   EMPTY_KEY_FORM,
@@ -35,18 +37,17 @@ const focusFirstInvalid = () =>
 interface KeyFormProps {
   /** `null` no modo de criação. */
   keyRecord: KeyRecord | null;
-  flash: string | null;
 }
 
-function KeyForm({ keyRecord, flash }: KeyFormProps) {
+function KeyForm({ keyRecord }: KeyFormProps) {
   const navigate = useNavigate();
+  const toast = useToast();
   const isNew = keyRecord === null;
   const [current, setCurrent] = useState<KeyRecord | null>(keyRecord);
   const [values, setValues] = useState<KeyFormValues>(keyRecord ? toFormValues(keyRecord) : EMPTY_KEY_FORM);
   const [errors, setErrors] = useState<KeyFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedMessage, setSavedMessage] = useState<string | null>(flash);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -57,7 +58,6 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setValues((prev) => ({ ...prev, [name]: value }));
-    setSavedMessage(null);
     setSaveError(null);
   };
 
@@ -66,7 +66,6 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
     const fieldErrors = validateKeyForm(values);
     setErrors(fieldErrors);
     setSaveError(null);
-    setSavedMessage(null);
     if (Object.keys(fieldErrors).length > 0) {
       focusFirstInvalid();
       return;
@@ -85,12 +84,11 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
         const updated = await keyService.updateKey(current, payload);
         setCurrent(updated);
         setValues(toFormValues(updated));
-        setSavedMessage(`Alterações da chave #${updated.code} salvas.`);
+        toast.success(`Alterações da chave #${updated.code} salvas.`);
       } else {
         const created = await keyService.createKey(payload);
-        navigate(`/chaves/${created.id}`, {
-          state: { flash: `Chave #${created.code} cadastrada. O QR Code já está disponível ao lado.` },
-        });
+        toast.success(`Chave #${created.code} cadastrada. O QR Code já está disponível ao lado.`);
+        navigate(`/chaves/${created.id}`);
       }
     } catch (error) {
       const serverErrors = error instanceof ApiError ? toFormErrors(error, KEY_API_FIELDS) : {};
@@ -111,7 +109,8 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
     setDeleteError(null);
     try {
       await keyService.deleteKey(current.id);
-      navigate('/chaves', { state: { notice: `Chave #${current.code} excluída.` } });
+      toast.success(`Chave #${current.code} excluída.`);
+      navigate('/chaves');
     } catch (error) {
       setDeleteError(
         error instanceof ApiError && error.status === 409
@@ -135,11 +134,6 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
         {isNew ? 'Nova Chave' : 'Gerenciamento de Informações da Chave'}
       </h1>
 
-      {savedMessage && (
-        <div className="details__notice">
-          <Alert tone="success">{savedMessage}</Alert>
-        </div>
-      )}
       {saveError && (
         <div className="details__notice">
           <Alert tone="error">{saveError}</Alert>
@@ -220,6 +214,8 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
               )}
             </section>
           )}
+
+          {current && <KeyAccessPanel keyRecord={current} />}
         </div>
 
         <aside className="details__side">
@@ -269,9 +265,7 @@ function KeyForm({ keyRecord, flash }: KeyFormProps) {
 
 export default function KeyDetailsPage() {
   const { id } = useParams();
-  const location = useLocation();
   const { data: keyRecord, error, loading, reload } = useKey(id);
-  const flash = (location.state as { flash?: string } | null)?.flash ?? null;
 
   if (id && loading) {
     return (
@@ -318,5 +312,5 @@ export default function KeyDetailsPage() {
     );
   }
 
-  return <KeyForm key={keyRecord?.id ?? 'new'} keyRecord={keyRecord ?? null} flash={flash} />;
+  return <KeyForm key={keyRecord?.id ?? 'new'} keyRecord={keyRecord ?? null} />;
 }

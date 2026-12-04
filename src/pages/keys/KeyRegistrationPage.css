@@ -82,11 +82,140 @@
   font-weight: 600;
 }
 
+.reg__keys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reg__keys li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-field);
+}
+
+.reg__keys-room {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.reg__keys-room small {
+  color: var(--color-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.reg__keys-remove {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.reg__keys-remove:hover {
+  color: var(--color-primary);
+}
+
+.reg__keys-item--blocked {
+  border-color: var(--color-danger-line);
+  background: var(--color-danger-bg);
+}
+
+.reg__keys-item--blocked .reg__keys-remove {
+  color: var(--color-danger);
+}
+
+.reg__keys-blocked-tag {
+  display: block;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.reg__alert-text {
+  margin: 0;
+}
+
+.reg__alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .reg__form {
   display: flex;
   flex-direction: column;
   gap: 16px;
   margin-top: 20px;
+}
+
+.reg__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-field);
+}
+
+.reg__person .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 0.875rem;
+}
+
+.reg__person-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reg__person-info strong {
+  font-size: 0.9375rem;
+}
+
+.reg__person-info span {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.reg__person-tag {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.reg__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .reg__warning {

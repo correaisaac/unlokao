@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useAccessLevel } from '../../auth/roles';
 import { AlertIcon } from '../../components/icons';
 import { LoanStatusBadge } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -19,6 +20,8 @@ interface LoanDetailsDialogProps {
 export default function LoanDetailsDialog({ loanId, onClose }: LoanDetailsDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const { data: loan, error, loading, reload } = useLoan(loanId ?? undefined);
+  // A tela da chave é de edição: só o admin chega lá.
+  const isAdmin = useAccessLevel() === 'admin';
 
   useEffect(() => {
     const dialog = ref.current;
@@ -84,7 +87,7 @@ export default function LoanDetailsDialog({ loanId, onClose }: LoanDetailsDialog
                 </dd>
               </div>
               <div>
-                <dt>Responsável</dt>
+                <dt>Quem retirou</dt>
                 <dd>
                   {loan.borrower.name}
                   <span className="loan-dialog__sub">
@@ -116,6 +119,12 @@ export default function LoanDetailsDialog({ loanId, onClose }: LoanDetailsDialog
                   {loan.returnedAt ? (
                     <>
                       {formatDateTime(loan.returnedAt)}
+                      {loan.returnedBy && (
+                        <span className="loan-dialog__sub">
+                          Devolvida por {loan.returnedBy.name}
+                          {loan.returnedBy.id !== loan.borrower.id ? ' (não foi quem retirou)' : ''}
+                        </span>
+                      )}
                       {loan.receivedBy && <span className="loan-dialog__sub">Recebida por {loan.receivedBy.name}</span>}
                     </>
                   ) : (
@@ -134,7 +143,7 @@ export default function LoanDetailsDialog({ loanId, onClose }: LoanDetailsDialog
         )}
 
         <div className="dialog__actions">
-          {loan && (
+          {loan && isAdmin && (
             <Link className="btn btn--ghost" to={`/chaves/${loan.key.id}`} onClick={onClose}>
               Ver chave
             </Link>

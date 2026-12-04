@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { HistoryIcon, MoreIcon, PencilIcon, SwapIcon } from '../../components/icons';
+import { useAccessLevel } from '../../auth/roles';
+import { MoreIcon, PencilIcon, SwapIcon } from '../../components/icons';
 import { PopoverMenuPortal, usePopoverMenu } from '../../hooks/usePopoverMenu';
 import type { KeyRecord } from '../../types/key';
 
@@ -9,6 +10,10 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
 
   const movementLabel = keyRecord.status === 'available' ? 'Registrar retirada' : 'Registrar devolução';
   const canMove = keyRecord.status !== 'unavailable';
+  const isAdmin = useAccessLevel() === 'admin';
+
+  // Guarda em chave indisponível: não há nenhuma ação para mostrar.
+  if (!isAdmin && !canMove) return null;
 
   return (
     <>
@@ -32,22 +37,15 @@ export default function KeyRowMenu({ keyRecord }: { keyRecord: KeyRecord }) {
             style={{ top: position.top, right: position.right }}
             onKeyDown={moveFocus}
           >
-            <Link role="menuitem" className="popover-menu__item" to={`/chaves/${keyRecord.id}`} onClick={close}>
-              <PencilIcon width={17} height={17} />
-              Editar chave
-            </Link>
-            <Link
-              role="menuitem"
-              className="popover-menu__item"
-              to={`/emprestimos?chave=${keyRecord.id}&situacao=todos`}
-              onClick={close}
-            >
-              <HistoryIcon width={17} height={17} />
-              Ver histórico
-            </Link>
+            {isAdmin && (
+              <Link role="menuitem" className="popover-menu__item" to={`/chaves/${keyRecord.id}`} onClick={close}>
+                <PencilIcon width={17} height={17} />
+                Editar chave
+              </Link>
+            )}
             {canMove && (
               <>
-                <div className="popover-menu__divider" role="separator" />
+                {isAdmin && <div className="popover-menu__divider" role="separator" />}
                 <Link
                   role="menuitem"
                   className="popover-menu__item popover-menu__item--accent"

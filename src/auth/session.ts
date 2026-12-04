@@ -4,7 +4,7 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
-  /** Perfil da API: aluno | professor | servidor | admin. */
+  /** Perfil da API: aluno | professor | servidor | guarda | admin. */
   role: string;
 }
 

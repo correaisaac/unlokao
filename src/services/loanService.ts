@@ -10,7 +10,7 @@ const STATUS_TO_API: Record<LoanStatus, string> = {
   returned: 'devolvido',
 };
 
-function toPerson(pessoa: ApiPessoa): Person {
+export function toPerson(pessoa: ApiPessoa): Person {
   return { id: pessoa.id, name: pessoa.nome, email: pessoa.email, registration: pessoa.matricula };
 }
 
@@ -27,6 +27,7 @@ export function toLoan(emprestimo: ApiEmprestimo): LoanRecord {
     borrower: toPerson(emprestimo.usuario),
     handedOverBy: emprestimo.entregue_por ? toPerson(emprestimo.entregue_por) : null,
     receivedBy: emprestimo.recebido_por ? toPerson(emprestimo.recebido_por) : null,
+    returnedBy: emprestimo.devolvido_por ? toPerson(emprestimo.devolvido_por) : null,
     withdrawnAt: emprestimo.retirada_em,
     dueAt: emprestimo.prazo,
     returnedAt: emprestimo.devolvida_em,
@@ -55,6 +56,23 @@ export const loanService = {
     };
   },
 
+  /** Empréstimos de quem está logado (`GET /me/emprestimos`), para a tela do usuário comum. */
+  async listMyLoans(filters: Pick<LoanListFilters, 'status' | 'page' | 'pageSize'>): Promise<Paginated<LoanRecord>> {
+    const page = await api<ApiPage<ApiEmprestimo>>('GET', '/me/emprestimos', {
+      query: {
+        pagina: filters.page,
+        por_pagina: filters.pageSize,
+        situacao: filters.status ? STATUS_TO_API[filters.status] : undefined,
+      },
+    });
+    return {
+      items: page.data.map(toLoan),
+      total: page.meta.total,
+      page: page.meta.pagina,
+      pageSize: page.meta.por_pagina,
+    };
+  },
+
   /** Quantos empréstimos estão atrasados agora. */
   async countOverdue(): Promise<number> {
     const page = await api<ApiPage<ApiEmprestimo>>('GET', '/emprestimos', {
@@ -68,23 +86,32 @@ export const loanService = {
     return toLoan(data);
   },
 
-  /** Retirada. Sem `options`, a API usa o prazo padrão de 4 horas. 409 quando a chave não está disponível. */
-  async withdraw(keyId: string, userId: string, options?: WithdrawalOptions): Promise<LoanRecord> {
+  /**
+   * Retirada de uma ou mais chaves para a mesma pessoa. É tudo ou nada: 409 quando alguma não está disponível.
+   * O prazo não é escolhido no front: a API aplica o prazo padrão (4 horas).
+   */
+  async withdraw(keyIds: string[], userId: string, options?: WithdrawalOptions): Promise<LoanRecord[]> {
     const note = options?.note.trim();
-    const { data } = await api<ApiData<ApiEmprestimo>>('POST', '/emprestimos', {
+    const { data } = await api<ApiData<ApiEmprestimo[]>>('POST', '/emprestimos/lote', {
       body: {
-        chave_id: keyId,
+        chave_ids: keyIds,
         usuario_id: userId,
-        prazo: options ? new Date(Date.now() + options.deadlineHours * 3_600_000).toISOString() : undefined,
         observacao: note || undefined,
       },
     });
-    return toLoan(data);
+    return data.map(toLoan);
   },
 
-  /** Devolução: a chave volta a ficar disponível e o admin logado é registrado como quem recebeu. 409 se já foi devolvida. */
-  async returnLoan(id: string): Promise<LoanRecord> {
-    const { data } = await api<ApiData<ApiEmprestimo>>('POST', `/emprestimos/${encodeURIComponent(id)}/devolucao`);
+  /**
+   * Devolução: a chave volta a ficar disponível e quem está logado (admin ou guarda) é
+   * registrado como quem recebeu. `returnedById` é opcional: quem devolveu a chave fisicamente
+   * (lido pelo QR Code dela, no leitor de 2 passos), pode ser diferente de quem retirou.
+   * 409 se já foi devolvida.
+   */
+  async returnLoan(id: string, returnedById?: string): Promise<LoanRecord> {
+    const { data } = await api<ApiData<ApiEmprestimo>>('POST', `/emprestimos/${encodeURIComponent(id)}/devolucao`, {
+      body: returnedById ? { usuario_id: returnedById } : undefined,
+    });
     return toLoan(data);
   },
 };

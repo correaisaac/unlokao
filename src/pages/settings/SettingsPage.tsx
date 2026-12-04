@@ -1,13 +1,16 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '../../auth/passwordRules';
+import { canOperateDesk, useAccessLevel } from '../../auth/roles';
 import { sessionStore, useSession } from '../../auth/session';
+import IdCardPanel from '../../components/account/IdCardPanel';
 import { IdCardIcon, LockIcon, MailIcon, PhoneIcon, RefreshIcon, ShieldIcon, UserIcon } from '../../components/icons';
 import { UserTypeBadge } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Alert, Skeleton } from '../../components/ui/Feedback';
 import { TextField } from '../../components/ui/Fields';
 import PasswordChecklist from '../../components/ui/PasswordChecklist';
+import { useToast } from '../../components/ui/Toast';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { API_URL, ApiError, toFormErrors } from '../../services/apiClient';
 import { authService, checkServerHealth } from '../../services/authService';
@@ -28,6 +31,7 @@ const TYPE_FROM_API: Record<ApiPerfil, UserType> = {
   aluno: 'student',
   professor: 'professor',
   servidor: 'staff',
+  guarda: 'guard',
   admin: 'admin',
 };
 
@@ -54,24 +58,25 @@ const focusFirstInvalid = () =>
 
 function ProfileForm({ account }: { account: ApiUsuario }) {
   const session = useSession();
+  // A API só deixa o admin editar cadastros (`PATCH /usuarios/:id`); os outros perfis só consultam.
+  const canEdit = useAccessLevel() === 'admin';
   const [values, setValues] = useState<UserFormValues>(() => toFormValues(account));
   const [errors, setErrors] = useState<UserFormErrors>({});
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setValues((prev) => ({ ...prev, [name]: name === 'phone' ? formatPhone(value) : value }));
-    setSaved(false);
     setSaveError(null);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!canEdit) return;
     const fieldErrors = validateUserForm(values, false);
     setErrors(fieldErrors);
-    setSaved(false);
     setSaveError(null);
     if (Object.keys(fieldErrors).length > 0) {
       focusFirstInvalid();
@@ -91,7 +96,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
       // A sidebar lê o nome e o e-mail da sessão: atualiza na hora, sem precisar relogar.
       sessionStore.updateUser({ name: updated.name, email: updated.email });
       setValues(payload);
-      setSaved(true);
+      toast.success('Perfil atualizado.');
     } catch (error) {
       const serverErrors = error instanceof ApiError ? toFormErrors(error, USER_API_FIELDS) : {};
       if (Object.keys(serverErrors).length > 0) {
@@ -109,11 +114,6 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
     <section className="panel" aria-labelledby="profile-title">
       <h2 id="profile-title">Dados do perfil</h2>
 
-      {saved && (
-        <div className="settings__notice">
-          <Alert tone="success">Perfil atualizado.</Alert>
-        </div>
-      )}
       {saveError && (
         <div className="settings__notice">
           <Alert tone="error">{saveError}</Alert>
@@ -129,6 +129,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.name}
           onChange={handleChange}
           error={errors.name}
+          readOnly={!canEdit}
           required
         />
         <TextField
@@ -140,6 +141,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.email}
           onChange={handleChange}
           error={errors.email}
+          readOnly={!canEdit}
           required
         />
         <TextField
@@ -150,6 +152,7 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.registration}
           onChange={handleChange}
           error={errors.registration}
+          readOnly={!canEdit}
           required
         />
         <TextField
@@ -162,20 +165,27 @@ function ProfileForm({ account }: { account: ApiUsuario }) {
           value={values.phone}
           onChange={handleChange}
           error={errors.phone}
+          readOnly={!canEdit}
           optionalHint
         />
 
         <div className="profile-role">
           <span className="profile-role__label">Perfil de acesso</span>
           <UserTypeBadge type={values.type} />
-          <p className="settings__hint">Só a equipe de TI muda isso, para ninguém perder o próprio acesso por engano.</p>
+          <p className="settings__hint">
+            {canEdit
+              ? 'Só a equipe de TI muda isso, para ninguém perder o próprio acesso por engano.'
+              : 'Para corrigir algum dado, procure a administração. A senha você troca na aba Segurança.'}
+          </p>
         </div>
 
-        <div className="settings__actions">
-          <Button type="submit" loading={saving} loadingLabel="Salvando...">
-            Salvar perfil
-          </Button>
-        </div>
+        {canEdit && (
+          <div className="settings__actions">
+            <Button type="submit" loading={saving} loadingLabel="Salvando...">
+              Salvar perfil
+            </Button>
+          </div>
+        )}
       </form>
     </section>
   );
@@ -227,18 +237,16 @@ function PasswordPanel() {
   const [form, setForm] = useState<PasswordFormState>(EMPTY_PASSWORD_FORM);
   const [errors, setErrors] = useState<Partial<Record<keyof PasswordFormState, string>>>({});
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [requestError, setRequestError] = useState<string | null>(null);
 
   const handleChange = (field: keyof PasswordFormState) => (e: ChangeEvent<HTMLInputElement>) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
-    setSaved(false);
     setRequestError(null);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSaved(false);
     setRequestError(null);
 
     const fieldErrors: Partial<Record<keyof PasswordFormState, string>> = {};
@@ -257,7 +265,7 @@ function PasswordPanel() {
     try {
       await authService.changePassword(form.current, form.next);
       setForm(EMPTY_PASSWORD_FORM);
-      setSaved(true);
+      toast.success('Senha alterada. As outras sessões desta conta foram encerradas; esta continua ativa.');
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && error.fieldErrors.senha_atual) {
         setErrors({ current: 'A senha atual não confere. Confira e tente de novo.' });
@@ -279,13 +287,6 @@ function PasswordPanel() {
     <section className="panel" aria-labelledby="password-title">
       <h2 id="password-title">Alterar senha</h2>
 
-      {saved && (
-        <div className="settings__notice">
-          <Alert tone="success">
-            Senha alterada. As outras sessões desta conta foram encerradas; esta continua ativa.
-          </Alert>
-        </div>
-      )}
       {requestError && (
         <div className="settings__notice">
           <Alert tone="error">{requestError}</Alert>
@@ -377,6 +378,9 @@ function ServerPanel() {
 }
 
 export default function SettingsPage() {
+  const session = useSession();
+  // O painel do servidor é para quem opera a guarita; para o usuário comum seria só ruído técnico.
+  const showServer = canOperateDesk(useAccessLevel());
   // A aba também vive na URL (?aba=perfil|seguranca): é o que o submenu "Configurações" da
   // sidebar abre diretamente, e permite voltar para a mesma aba ao recarregar a página.
   const [params, setParams] = useSearchParams();
@@ -416,9 +420,13 @@ export default function SettingsPage() {
             {tab === 'perfil' ? <ProfilePanel /> : <PasswordPanel />}
           </div>
         </div>
-        <aside className="details__side">
-          <ServerPanel />
-        </aside>
+        {(tab === 'perfil' || showServer) && (
+          <aside className="details__side">
+            {/* O QR Code vale para qualquer perfil: também o guarda e o admin podem retirar uma chave. */}
+            {tab === 'perfil' && session && <IdCardPanel userId={session.user.id} />}
+            {showServer && <ServerPanel />}
+          </aside>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,17 @@
+.id-card__qr {
+  max-width: 280px;
+}
+
+.id-card__who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 16px;
+  text-align: center;
+}
+
+.id-card__who span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
